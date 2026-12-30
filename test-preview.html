@@ -157,7 +157,11 @@ const demoStorage=(()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setI
 const INIT_STOCK = [
 {id:101,name:"Toyota Camry 2018 (ДЕМО)",sku:"DEMO-101",brand:"Toyota",manufacturer:"XYG",type:"Лобовое",qty:20,minQty:3,price:85,cost:42.5,stilaj:"A1",anbar:"ДЕМО"},
 {id:102,name:"Mercedes W210 (ДЕМО)",sku:"DEMO-102",brand:"Mercedes",manufacturer:"Benson",type:"Лобовое",qty:12,minQty:3,price:75,cost:38,stilaj:"A2",anbar:"ДЕМО"},
-{id:103,name:"Hyundai Tucson (ДЕМО)",sku:"DEMO-103",brand:"Hyundai",manufacturer:"FUYAO",type:"Лобовое",qty:8,minQty:3,price:90,cost:null,stilaj:"A3",anbar:"ДЕМО"}
+{id:103,name:"Hyundai Tucson (ДЕМО)",sku:"DEMO-103",brand:"Hyundai",manufacturer:"FUYAO",type:"Лобовое",qty:8,minQty:3,price:90,cost:null,stilaj:"A3",anbar:"ДЕМО"},
+{id:104,name:"LADA 2106 (ДЕМО)",sku:"DEMO-104",brand:"LADA",manufacturer:"KMK",type:"Лобовое",qty:2,minQty:5,price:40,cost:22.5,stilaj:"B1",anbar:"ДЕМО"},
+{id:105,name:"Toyota Camry 2018 (ДЕМО)",sku:"DEMO-105",brand:"Toyota",manufacturer:"Benson",type:"Лобовое",qty:35,minQty:3,price:82,cost:40,stilaj:"B2",anbar:"ДЕМО"},
+{id:106,name:"Kia Rio 2006 (ДЕМО)",sku:"DEMO-106",brand:"Kia",manufacturer:"XYG",type:"Лобовое",qty:0,minQty:5,price:65,cost:32,stilaj:"B3",anbar:"ДЕМО"},
+{id:107,name:"Ford Transit 2000 (ДЕМО)",sku:"DEMO-107",brand:"Ford",manufacturer:"KMK",type:"Лобовое",qty:60,minQty:3,price:95,cost:50,stilaj:"C1",anbar:"ДЕМО"}
 ];
 
 const USERS = [{username:"demo",password:"demo",name:"Демо-владелец",role:"owner"}];
@@ -255,7 +259,9 @@ function sumMaybe(a,b){return a===null||b===null?null:roundMoney(a+b);}
 function historicalTotals(rows){return rows.reduce((a,s)=>{const c=historicalCost(s),p=historicalProfit(s);return {cost:sumMaybe(a.cost,c),profit:sumMaybe(a.profit,p),missing:a.missing+(p===null?1:0)};},{cost:0,profit:0,missing:0});}
 function moneyText(v){return v===null?'Нет данных':Number(v).toLocaleString('ru',{maximumFractionDigits:2})+' ₼';}
 function escapeAttr(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function demoSales(){return [101,103].map((id,i)=>{const item=INIT_STOCK.find(x=>x.id===id);return {id:Date.now()-i*1000,date:displayDate(todayISO()),itemId:id,itemName:item.name,qty:2,price:item.price,costPrice:item.cost,profit:item.cost===null?null:roundMoney((item.price-item.cost)*2),total:item.price*2,paid:item.price*2,debt:0,status:'завершена',payType:'cash',client:'Демо-клиент',employee:'Демо-владелец',location:'baku'};});}
+function daysBefore(n,iso=todayISO()){const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10);}
+function demoClients(){return [{id:501,name:'Демо — оптовик А',phone:'',car:'',note:'Вымышленный клиент',debt:120,kind:'wholesale'},{id:502,name:'Демо — магазин Б',phone:'',car:'',note:'Вымышленный клиент',debt:0,kind:'wholesale'},{id:503,name:'Демо — розница В',phone:'',car:'',note:'Вымышленный клиент',debt:0,kind:'retail'}];}
+function demoSales(){const people=demoClients();const specs=[[59,101,5,501],[43,102,3,502],[27,104,12,501],[19,101,9,502],[14,106,8,501],[10,104,9,502],[6,103,2,503],[3,101,4,501],[1,104,6,501],[0,106,5,502]];const rows=specs.map(([ago,id,qty,clientId],i)=>{const item=INIT_STOCK.find(x=>x.id===id),total=roundMoney(item.price*qty),debt=i===8?120:i===2?50:0;return {id:Date.parse(daysBefore(ago)+'T12:00:00Z')+i,date:displayDate(daysBefore(ago)),itemId:id,itemName:item.name,category:item.type,manufacturer:item.manufacturer,qty,price:item.price,costPrice:item.cost,profit:item.cost===null?null:roundMoney((item.price-item.cost)*qty),total,paid:total-debt,debt,status:'завершена',payType:debt?'debt':'cash',clientId,client:people.find(c=>c.id===clientId).name,employee:'Демо-владелец',location:'baku'};});rows.push({id:Date.parse(daysBefore(2)+'T12:00:00Z'),date:displayDate(daysBefore(2)),itemId:0,itemName:'Погашение долга',qty:1,total:50,paid:50,status:'оплата',clientId:501,client:people[0].name,payType:'payment',location:'baku'});return rows.sort((a,b)=>b.id-a.id);}
 function periodMatch(s,p,d1,d2){if(p==='all')return true;const iso=dateISO(s.date,s.id);if(!iso)return false;const today=todayISO();if(iso>today)return false;if(p==='today')return iso===today;if(p==='custom')return (!d1||iso>=d1)&&(!d2||iso<=d2);const start=new Date(today+'T00:00:00Z');if(p==='week')start.setUTCDate(start.getUTCDate()-6);else if(p==='month'){const day=start.getUTCDate();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-1);const end=new Date(start);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);start.setUTCDate(Math.min(day,end.getUTCDate()));}return iso>=start.toISOString().slice(0,10);}
 
 
@@ -368,7 +374,7 @@ function debouncedClients(val){
   clearTimeout(_dClTimer);
   _dClTimer=setTimeout(()=>{
     const el=document.getElementById('clients-list');
-    if(el)el.innerHTML=renderClientsList();
+    if(el){const input=document.activeElement;const pos=input?.selectionStart;const c=document.getElementById('content');if(c){c.innerHTML=rClients();const next=c.querySelector('input[placeholder="Поиск клиента"]');if(next){next.focus();next.setSelectionRange(pos??_cs.length,pos??_cs.length);}}}
     else showTab('clients');
   },300);
 }
@@ -389,21 +395,16 @@ function renderStockList(){
   }).join('');
 }
 
-function renderClientsList(){
-  const list=clients.filter(c=>sNorm(c.name+' '+(c.phone||'')).indexOf(sNorm(_cs))>-1);
-  if(!list.length)return`<div class="empty"><div class="ei">👥</div><div>${clients.length===0?'Нет клиентов':'Ничего не найдено'}</div></div>`;
-  return list.map(c=>{
-    const cSales=sales.filter(s=>s.clientId===c.id&&s.status!=='оплата');
-    const total=cSales.reduce((a,s)=>a+s.total,0);
-    const debt=c.debt||0;
-    return`<div class="ir" onclick="openClientModal(${c.id})" style="cursor:pointer">
-      <div class="ii" style="background:${debt>0?'rgba(240,82,82,0.15)':'rgba(61,142,240,0.1)'};font-size:20px">${debt>0?'⚠️':'👤'}</div>
-      <div class="ib"><div class="in">${c.name}</div><div class="is">${c.phone||'—'} · ${c.car||'—'}</div></div>
-      <div class="iright">${debt>0?`<div style="font-size:13px;font-weight:900;color:#F05252">${debt.toLocaleString('ru')} ₼ долг</div>`:`<div class="ip">${total?total.toLocaleString('ru')+' ₼':'—'}</div>`}
-      <div style="font-size:11px;color:var(--sub)">${cSales.length} покупок</div></div>
-    </div>`;
-  }).join('');
-}
+
+let _clientDays=30,_clientSort='rev',_clientKind='all';
+function num(v){const n=Number(v);return Number.isFinite(n)?n:0;}
+function doneSales(rows){return rows.filter(s=>s.status==='завершена');}
+function periodRows(rows,days,asOf=todayISO()){const start=daysBefore(days-1,asOf);return doneSales(rows).filter(s=>{const d=dateISO(s.date,s.id);return d&&d>=start&&d<=asOf;});}
+function clientStats(c,rows,days){const matched=rows.filter(s=>String(s.clientId)===String(c.id));const all=doneSales(matched),period=periodRows(matched,days);const last=all.map(s=>dateISO(s.date,s.id)).filter(Boolean).sort().pop()||null;const totals=historicalTotals(period);return {c,n:period.length,qty:period.reduce((a,s)=>a+num(s.qty),0),rev:roundMoney(period.reduce((a,s)=>a+num(s.total),0)),profit:totals.profit,missing:totals.missing,debt:num(c.debt),last};}
+function clientKind(k){return k==='wholesale'?'Опт':k==='retail'?'Розница':'Не задан';}
+function clientRows(){return clients.map(c=>clientStats(c,sales,_clientDays)).filter(r=>(_clientKind==='all'||(r.c.kind||'unknown')===_clientKind)&&sNorm(r.c.name+' '+(r.c.phone||'')).includes(sNorm(_cs))).sort((a,b)=>num(b[_clientSort])-num(a[_clientSort])||String(a.c.name).localeCompare(String(b.c.name),'ru'));}
+function renderClientsList(){const rows=clientRows();if(!rows.length)return '<div class="empty">Нет подходящих клиентов</div>';return rows.map(r=>'<div class="ir" onclick="openClientModal('+Number(r.c.id)+')" style="cursor:pointer"><div class="ib"><div class="in">'+escapeAttr(r.c.name)+'</div><div class="is">'+clientKind(r.c.kind)+' · '+r.qty+' шт. · '+r.n+' покупок</div><div class="is">Валовая прибыль: '+moneyText(r.profit)+(r.missing?' · '+r.missing+' без себест.':'')+'</div><div class="is">Последняя покупка: '+(r.last?displayDate(r.last):'—')+'</div></div><div class="iright"><div class="ip">'+moneyText(r.rev)+'</div><div style="font-size:12px;color:'+(r.debt>0?'#F05252':'var(--sub)')+'">Долг: '+moneyText(r.debt)+'</div></div></div>').join('');}
+function rClients(){const rows=clientRows(),total=rows.reduce((a,r)=>a+r.rev,0),profit=rows.reduce((a,r)=>sumMaybe(a,r.profit),0),debt=rows.reduce((a,r)=>a+r.debt,0);return '<div class="card"><div class="ct">Клиенты · '+escapeAttr(brName(curBranch))+'</div><div class="is">Продажи выбранного филиала за период. Долг клиента — по всем филиалам.</div><div class="fr" style="margin:12px 0">'+[30,60,90].map(n=>'<button class="chip'+(_clientDays===n?' active':'')+'" onclick="_clientDays='+n+';showTab(\'clients\')">'+n+' дн.</button>').join('')+'</div><div class="sg"><div class="sc"><div class="sl">Оборот</div><div class="sv">'+moneyText(total)+'</div></div><div class="sc"><div class="sl">Валовая прибыль</div><div class="sv" style="font-size:18px">'+moneyText(profit)+'</div></div><div class="sc"><div class="sl">Долги клиентов</div><div class="sv" style="color:#F05252">'+moneyText(debt)+'</div></div><div class="sc"><div class="sl">Клиентов</div><div class="sv">'+rows.length+'</div></div></div><div class="fg"><label class="lbl">Тип клиента</label><select class="fsel" onchange="_clientKind=this.value;showTab(\'clients\')">'+[['all','Все'],['wholesale','Оптовые'],['retail','Розничные'],['unknown','Не задан']].map(([v,n])=>'<option value="'+v+'"'+(_clientKind===v?' selected':'')+'>'+n+'</option>').join('')+'</select></div><div class="fg"><label class="lbl">Сортировка</label><select class="fsel" onchange="_clientSort=this.value;showTab(\'clients\')">'+[['rev','По обороту'],['debt','По задолженности'],['qty','По количеству']].map(([v,n])=>'<option value="'+v+'"'+(_clientSort===v?' selected':'')+'>'+n+'</option>').join('')+'</select></div><input class="inp" placeholder="Поиск клиента" value="'+escapeAttr(_cs)+'" oninput="debouncedClients(this.value)"/></div><div class="card" style="padding:4px 18px"><div id="clients-list">'+renderClientsList()+'</div></div><button class="fab" onclick="oAddClient()">＋</button>';}
 
 
 // ── FIREBASE ──────────────────────────────────────────────────────────────────
@@ -516,7 +517,7 @@ async function doLogin(){
     BD={};_brLoaded={};
     const d0=brLoadLocal(curBranch);BR_VARS.forEach(([v])=>brSetVar(v,d0[v]));
     const cb=branches.find(b=>b.id===curBranch);_saleLoc=(cb&&cb.loc)||'baku';
-    employees=lg('em',[]);clients=lg('cl',[]);
+    employees=lg('em',[]);clients=lg('cl',demoClients());
     document.getElementById('ls').style.display='none';
     const as=document.getElementById('as');as.style.display='flex';as.style.flexDirection='column';
     document.getElementById('hg').textContent=cu.role==='owner'?'Добро пожаловать':'Xoş gəldiniz';
@@ -585,6 +586,8 @@ function showTab(id){
   else if(id==='stock')c.innerHTML=rStock();
   else if(id==='sales'||id==='sell')c.innerHTML=rSales();
   else if(id==='reports')c.innerHTML=rReports();
+  else if(id==='clients')c.innerHTML=rClients();
+  else if(id==='business')c.innerHTML=cu.role==='owner'?rBusiness():rSales();
   else if(id==='services')c.innerHTML=rServices();
   else if(id==='cash')c.innerHTML=rCash();
   else if(id==='expenses')c.innerHTML=rExpenses();
@@ -604,6 +607,36 @@ function showTab(id){
   if(id==='sales'||id==='sell')setSaleLoc(_saleLoc);
 }
 
+
+let _bizDays=60,_bizLead=30,_bizCover=30,_bizSafety=7,_bizFilter='all',_bizMaker='all';
+function inventoryAnalysis(items,records,days,lead,cover,safety,asOf=todayISO()){
+ const start=daysBefore(days-1,asOf),valid=doneSales(records).map(s=>({s,d:dateISO(s.date,s.id)})).filter(x=>x.d&&x.d<=asOf);
+ const first=valid.map(x=>x.d).sort()[0],observed=first?Math.max(0,Math.round((Date.parse(asOf)-Date.parse(first>start?first:start))/86400000)+1):0;
+ const sold=new Map();for(const {s,d} of valid){if(d<start)continue;const id=String(s.itemId);sold.set(id,(sold.get(id)||0)+Math.max(0,num(s.qty)));}
+ return {observed,rows:items.map(i=>{const qty=Math.max(0,num(i.qty)),min=Math.max(0,num(i.minQty)),units=sold.get(String(i.id))||0,cost=validCost(i.cost),rate=observed>=14?units/observed:null,expected=rate!==null&&units>0?Math.ceil(rate*(lead+cover+safety)):null,target=Math.max(min,expected??min),suggested=Math.max(0,target-qty),stockDays=rate>0?Math.floor(qty/rate):null;
+ return {i,qty,min,units,cost,value:cost===null?(qty===0?0:null):roundMoney(qty*cost),rate,stockDays,suggested,estimate:cost===null&&suggested>0?null:roundMoney((cost||0)*suggested),reason:qty===0?'Нет остатка':qty<min?'Ниже минимума':expected!==null&&qty<expected?'Покрытие спроса':units===0?'Нет продаж за период':'Достаточно',inactive:observed>=14&&qty>0&&units===0};})};
+}
+function bizData(){return inventoryAnalysis(stock,sales,_bizDays,_bizLead,_bizCover,_bizSafety);}
+function visibleBizRows(data){return data.rows.filter(r=>(_bizMaker==='all'||(r.i.manufacturer||'')===_bizMaker)&&(_bizFilter==='all'||(_bizFilter==='order'&&r.suggested>0)||(_bizFilter==='inactive'&&r.inactive)||(_bizFilter==='unknown'&&r.qty>0&&r.cost===null)||(_bizFilter==='top'&&r.units>0))).sort((a,b)=>_bizFilter==='top'?b.units-a.units:_bizFilter==='inactive'?(b.value??-1)-(a.value??-1):b.suggested-a.suggested||b.units-a.units);}
+function bizSetNumber(key,value){const v=Number(value);if(value===''||!Number.isInteger(v)||v<0||v>365){alert('Введите целое число от 0 до 365');showTab('business');return;}if(key==='lead')_bizLead=v;else if(key==='cover')_bizCover=v;else if(key==='safety')_bizSafety=v;showTab('business');}
+function bizStat(label,value,sub=''){return '<div class="sc"><div class="sl">'+label+'</div><div class="sv" style="font-size:19px;line-height:1.3">'+value+'</div>'+(sub?'<div class="sn">'+sub+'</div>':'')+'</div>';}
+function rBusiness(){
+ const d=bizData(),r=d.rows,shown=visibleBizRows(d),orders=r.filter(x=>x.suggested>0),inactive=r.filter(x=>x.inactive),unknown=r.filter(x=>x.cost===null&&x.qty>0),makers=[...new Set(stock.map(i=>i.manufacturer||'').filter(Boolean))].sort();
+ const totalVal=r.reduce((a,x)=>a+(x.value??0),0),inactiveVal=inactive.reduce((a,x)=>a+(x.value??0),0),orderVal=orders.reduce((a,x)=>a+(x.estimate??0),0);
+ let h='<div class="card"><div class="ct">Аналитика и план закупок · '+escapeAttr(brName(curBranch))+'</div><div class="is">Расчёт по продажам выбранного филиала и текущему остатку. Черновик заказа не изменяет склад.</div><div class="fr" style="margin:12px 0">'+[30,60,90].map(n=>'<button class="chip'+(_bizDays===n?' active':'')+'" onclick="_bizDays='+n+';showTab(\'business\')">'+n+' дней</button>').join('')+'</div><div class="is" style="margin-bottom:10px">Наблюдаемая история: '+d.observed+' из '+_bizDays+' дней. '+(d.observed<14?'Недостаточно истории — только пополнение до минимума.':'Дата первой записи не подтверждает полноту истории.')+'</div><div class="sg">'+bizStat('На складе',r.reduce((a,x)=>a+x.qty,0)+' шт.',r.length+' позиций')+bizStat('Стоимость остатков',moneyText(totalVal),unknown.length?'Известная часть · '+unknown.length+' поз. без цены':'По текущей себестоимости')+bizStat('Не продавались',inactive.length+' поз.',d.observed>=14?moneyText(inactiveVal)+' известная стоимость':'Недостаточно истории')+bizStat('К пополнению',orders.reduce((a,x)=>a+x.suggested,0)+' шт.',orders.length+' поз. · '+moneyText(orderVal)+(orders.some(x=>x.estimate===null)?' известная часть':'') )+'</div><div class="sh">Параметры заказа</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+[['lead','Поставка, дней',_bizLead],['cover','Запас после поставки',_bizCover],['safety','Страховой запас',_bizSafety]].map(([k,n,v])=>'<div><label class="lbl">'+n+'</label><input class="inp" type="number" min="0" max="365" value="'+v+'" onchange="bizSetNumber(\''+k+'\',this.value)"/></div>').join('')+'</div><div class="is">Целевой остаток = максимум минимума и спроса на период поставки + запас + страховой запас. Товар в пути не учтён; при дефиците фактические продажи могут занижать спрос.</div></div>';
+ h+='<div class="card"><div class="fr">'+[['all','Все'],['order','К заказу'],['top','Ходовые'],['inactive','Без продаж'],['unknown','Нет себест.']].map(([v,n])=>'<button class="chip'+(_bizFilter===v?' active':'')+'" onclick="_bizFilter=\''+v+'\';showTab(\'business\')">'+n+'</button>').join('')+'</div><div class="fg"><label class="lbl">Производитель</label><select class="fsel" onchange="_bizMaker=this.value;showTab(\'business\')"><option value="all">Все производители</option>'+makers.map(m=>'<option value="'+escapeAttr(m)+'"'+(_bizMaker===m?' selected':'')+'>'+escapeAttr(m)+'</option>').join('')+'</select></div><div class="is">'+shown.length+' позиций. Выберите нужные строки для черновика.</div><button class="btn bf" style="border:1px solid var(--bd);margin:8px 0" onclick="document.querySelectorAll(\'.biz-order\').forEach(x=>x.checked=true)">Выбрать все рекомендации</button>';
+ if(!shown.length)h+='<div class="empty">Нет подходящих позиций</div>';
+ for(const x of shown){h+='<div style="border-top:1px solid var(--bd);padding:12px 0"><div style="display:flex;align-items:flex-start;gap:10px">'+(x.suggested?'<input class="biz-order" type="checkbox" data-id="'+escapeAttr(x.i.id)+'" checked aria-label="Добавить в черновик" style="width:20px;height:20px;accent-color:#3D8EF0;flex-shrink:0"/>':'')+'<div style="flex:1;min-width:0"><div class="in">'+escapeAttr(x.i.name)+'</div><div class="is">'+escapeAttr(x.i.manufacturer||'Производитель не указан')+' · '+escapeAttr(x.i.sku||'')+'</div><div class="is">Остаток: '+x.qty+' · продано: '+x.units+' · запас: '+(x.stockDays===null?'—':x.stockDays+' дн.')+'</div><div class="is">Стоимость остатка: '+moneyText(x.value)+' · '+escapeAttr(x.reason)+'</div></div><div class="iright">'+(x.suggested?'<b style="color:#F0B429">+'+x.suggested+' шт.</b><div class="is">'+moneyText(x.estimate)+'</div>':'<span class="is">—</span>')+'</div></div></div>';}
+ return h+'<button class="btn bp bf" style="margin-top:12px" onclick="openOrderDraft()">Сформировать черновик заказа</button></div>';
+}
+let _draftRows=[],_draftBranch='';
+function openOrderDraft(){if(cu.role!=='owner')return;const selected=new Set([...document.querySelectorAll('.biz-order:checked')].map(x=>x.dataset.id));_draftRows=visibleBizRows(bizData()).filter(x=>x.suggested>0&&selected.has(String(x.i.id))).map(x=>({...x,orderQty:x.suggested}));_draftBranch=curBranch;if(!_draftRows.length)return alert('Выберите позиции с рекомендациями');renderOrderDraft();}
+function renderOrderDraft(){const total=_draftRows.reduce((a,r)=>a+r.orderQty,0),value=_draftRows.reduce((a,r)=>a+(r.cost===null?0:roundMoney(r.cost*r.orderQty)),0);document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Черновик заказа</div><div class="is">Филиал: '+escapeAttr(brName(_draftBranch))+' · '+total+' шт. · '+moneyText(value)+(_draftRows.some(r=>r.cost===null&&r.orderQty>0)?' (известная часть)':' по текущей себестоимости')+'</div><div class="fg" style="margin-top:12px"><label class="lbl">Поставщик (необязательно)</label><input id="draft-supplier" class="inp" placeholder="XYG, KMK…" value="'+escapeAttr(window._draftSupplier||'')+'" oninput="window._draftSupplier=this.value"/></div>'+_draftRows.map((r,i)=>'<div class="ir"><div class="ib"><div class="in">'+escapeAttr(r.i.name)+'</div><div class="is">'+escapeAttr(r.i.manufacturer||'—')+'</div></div><input class="inp" style="width:85px;margin:0" aria-label="Количество к заказу" type="number" min="0" max="1000000" value="'+r.orderQty+'" onchange="editDraftQty('+i+',this.value)"/></div>').join('')+'<div class="is" style="margin:12px 0">Черновик Excel. Ничего не отправляется поставщику и не добавляется на склад.</div><button class="btn bp bf" onclick="exportOrderDraft()">Скачать заказ Excel</button>';openModal();}
+function editDraftQty(i,v){const n=Number(v);if(v===''||!Number.isInteger(n)||n<0||n>1000000){alert('Укажите целое неотрицательное количество');}else _draftRows[i].orderQty=n;renderOrderDraft();}
+function safeCell(v){const s=String(v??'');return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
+function orderSheetRows(rows,supplier){return rows.filter(r=>r.orderQty>0).map(r=>({'Артикул':safeCell(r.i.sku),'ID товара':String(r.i.id),'Название':safeCell(r.i.name),'Производитель':safeCell(r.i.manufacturer),'Количество':r.orderQty,'Поставщик':safeCell(supplier),'Остаток':r.qty,'Продано за период':r.units}));}
+function exportOrderDraft(){if(curBranch!==_draftBranch)return alert('Филиал изменился — сформируйте новый черновик');const rows=orderSheetRows(_draftRows,window._draftSupplier||'');if(!rows.length)return alert('Заказ пуст');if(typeof XLSX==='undefined')return alert('Excel-модуль не загружен. Проверьте интернет и откройте файл заново.');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Заказ');XLSX.writeFile(wb,'AutoGlass-demo-order-'+todayISO()+'.xlsx');}
+
 // HOME
 function rHome(){
   const done=sales.filter(s=>s.status==='завершена');
@@ -611,7 +644,7 @@ function rHome(){
   const result=historicalTotals(done),cost=result.cost,missing=result.missing;
   const prf=result.profit,mg=prf===null?'—':rev>0?((prf/rev)*100).toFixed(0):0;
   const low=stock.filter(i=>i.qty<=i.minQty);
-  let h='';
+  let h='<div class="card" style="display:grid;gap:8px"><div class="ct">Управление бизнесом</div><button class="btn bp bf" onclick="showTab(\'business\')">Аналитика склада и план закупок</button><button class="btn bf" style="border:1px solid var(--bd)" onclick="showTab(\'clients\')">Клиенты и задолженность</button></div>';
   const totalDebt=clients.reduce((a,c)=>a+(c.debt||0),0);
   const debtors=clients.filter(c=>c.debt>0);
   if(low.length)h+=`<div class="al al-r" onclick="showTab('stock')">⚠️ ${low.length} позиций с низким остатком</div>`;
@@ -1348,6 +1381,7 @@ function rMore(){
   let h=`<div class="fr">
     <button class="chip${_ms==='reqs'?' active':''}" onclick="_ms='reqs';showTab('more')">Заявки${p.length?` <span style="background:#F05252;color:#fff;border-radius:8px;padding:1px 6px;font-size:10px">${p.length}</span>`:''}</button>
     <button class="chip${_ms==='clients'?' active':''}" onclick="_ms='clients';showTab('more')">Клиенты</button>
+    <button class="chip" onclick="showTab('business')">Аналитика и заказ</button>
     <button class="chip${_ms==='services'?' active':''}" onclick="_ms='services';showTab('more')">🔧 Услуги</button>
     <button class="chip${_ms==='expenses'?' active':''}" onclick="_ms='expenses';showTab('more')">💸 Расходы</button>
     <button class="chip${_ms==='purchases'?' active':''}" onclick="_ms='purchases';showTab('more')">🛒 Закупки</button>
@@ -1366,8 +1400,7 @@ function rMore(){
   } else if(_ms==='branches'){
     h+=rBranches();
   } else if(_ms==='clients'){
-    h+=`<div class="card" style="padding:4px 18px"><div id="clients-list">${renderClientsList()}</div></div>`;
-    h+=`<button class="fab" onclick="oAddClient()">＋</button>`;
+    h+=rClients();
   } else if(_ms==='reqs'){
     h+=`<div class="card" style="padding:4px 18px">`;
     if(!requests.length)h+=`<div class="empty"><div class="ei">📋</div><div>${t('Заявок нет')}</div></div>`;
@@ -1385,7 +1418,7 @@ function rMore(){
   }
   return h;
 }
-function appR(id){const r=requests.find(x=>x.id===id);if(!r)return;stock=stock.map(i=>i.id===r.itemId?{...i,qty:i.qty+r.qty}:i);requests=requests.map(x=>x.id===id?{...x,status:'одобрено'}:x);sv();showTab('more');}
+function appR(id){const r=requests.find(x=>x.id===id&&x.status==='ожидает');if(!r)return;requests=requests.map(x=>x.id===id?{...x,status:'одобрено'}:x);sv();showTab('more');toast('Заявка одобрена. Остаток изменится только при поступлении товара.');}
 function rejR(id){requests=requests.map(x=>x.id===id?{...x,status:'отклонено'}:x);sv();showTab('more');}
 function setEmpBranch(id,br){
   employees=employees.map(e=>e.id===id?{...e,branch:br}:e);
@@ -1450,39 +1483,13 @@ function subReq(){
 
 
 // CLIENTS
-function rClients(){
-  const list=clients.filter(c=>sNorm(c.name+' '+(c.phone||'')).indexOf(sNorm(_cs))>-1);
-  let h=`<div class="sw"><input class="si" id="csr" placeholder="🔍 Поиск клиента..." value="${_cs}" oninput="debouncedClients(this.value)"/></div>`;
-  h+=`<div style="padding:0 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">`;
-  h+=`<span style="font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#3A4060">${clients.length} клиентов</span></div>`;
-  h+=`<div class="card" style="padding:4px 18px">`;
-  if(!list.length)h+=`<div class="empty"><div class="ei">👥</div><div>${clients.length===0?'Нет клиентов. Добавьте первого!':'Ничего не найдено'}</div></div>`;
-  list.forEach(c=>{
-    const cSales=sales.filter(s=>s.clientId===c.id&&s.status!=='оплата');
-    const total=cSales.reduce((a,s)=>a+s.total,0);
-    const debt=c.debt||0;
-    h+=`<div class="ir" onclick="openClientModal(${c.id})" style="cursor:pointer">
-      <div class="ii" style="background:${debt>0?'rgba(240,82,82,0.15)':'rgba(61,142,240,0.1)'};font-size:20px">${debt>0?'⚠️':'👤'}</div>
-      <div class="ib">
-        <div class="in">${c.name}</div>
-        <div class="is">${c.phone||'—'} · ${c.car||'—'}</div>
-      </div>
-      <div class="iright">
-        ${debt>0?`<div style="font-size:13px;font-weight:900;color:#F05252">${debt.toLocaleString('ru')} ₼ долг</div>`:`<div class="ip">${total?total.toLocaleString('ru')+' ₼':'—'}</div>`}
-        <div style="font-size:11px;color:var(--sub)">${cSales.length} покупок</div>
-      </div>
-    </div>`;
-  });
-  h+=`</div><button class="fab" onclick="oAddClient()">＋</button>`;
-  return h;
-}
-
 function openClientModal(id){
   const c=clients.find(x=>x.id===id);if(!c)return;
-  const cSales=sales.filter(s=>s.clientId===c.id);
-  const total=cSales.reduce((a,s)=>a+s.total,0);
+  const cSales=doneSales(sales.filter(s=>String(s.clientId)===String(c.id)));
+  const total=cSales.reduce((a,s)=>a+num(s.total),0);
+  const cStats=clientStats(c,sales,_clientDays),payments=sales.filter(s=>String(s.clientId)===String(c.id)&&s.status==='оплата');
   const debt=c.debt||0;
-  let h=`<div class="mh"></div><div class="mt">${c.name}</div>
+  let h=`<div class="mh"></div><div class="mt">${escapeAttr(c.name)}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:${debt>0?'10px':'16px'}">
       <div class="card" style="padding:14px;margin:0"><div class="sl">Покупок</div><div style="font-size:22px;font-weight:900">${cSales.length}</div></div>
       <div class="card" style="padding:14px;margin:0"><div class="sl">Итого</div><div style="font-size:18px;font-weight:900;color:#3DD68C">${total?total.toLocaleString('ru')+' ₼':'0 ₼'}</div></div>
@@ -1492,14 +1499,17 @@ function openClientModal(id){
       <div style="font-size:26px;font-weight:900;color:#F05252">${debt.toLocaleString('ru')} ₼</div></div>
       <button class="btn bp" style="background:linear-gradient(135deg,#3DD68C,#2aa86a)" onclick="openPayDebt(${c.id},${debt})">Принять оплату</button>
     </div>`:''}
-    <div class="fg"><label class="lbl">Имя</label><input class="inp" id="cin" value="${c.name}"/></div>
-    <div class="fg"><label class="lbl">Телефон</label><input class="inp" id="cph" type="tel" value="${c.phone||''}"/></div>
-    <div class="fg"><label class="lbl">Автомобиль</label><input class="inp" id="cca" value="${c.car||''}"/></div>
-    <div class="fg"><label class="lbl">Заметка</label><input class="inp" id="cno" value="${c.note||''}"/></div>`;
+    <div class="card" style="margin-bottom:12px"><div class="sl">За последние ${_clientDays} дней · выбранный филиал</div><div>Стёкол: ${cStats.qty} · выручка: ${moneyText(cStats.rev)}</div><div>Валовая прибыль: ${moneyText(cStats.profit)}</div></div>
+    <div class="fg"><label class="lbl">Тип клиента</label><select class="fsel" id="ckind"><option value="" ${!c.kind?'selected':''}>Не задан</option><option value="wholesale" ${c.kind==='wholesale'?'selected':''}>Оптовый</option><option value="retail" ${c.kind==='retail'?'selected':''}>Розничный</option></select></div>
+    <div class="fg"><label class="lbl">Имя</label><input class="inp" id="cin" value="${escapeAttr(c.name)}"/></div>
+    <div class="fg"><label class="lbl">Телефон</label><input class="inp" id="cph" type="tel" value="${escapeAttr(c.phone)}"/></div>
+    <div class="fg"><label class="lbl">Автомобиль</label><input class="inp" id="cca" value="${escapeAttr(c.car)}"/></div>
+    <div class="fg"><label class="lbl">Заметка</label><input class="inp" id="cno" value="${escapeAttr(c.note)}"/></div>`;
   if(cSales.length){
     h+=`<div style="font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#3A4060;margin-bottom:10px">История покупок</div>`;
-    cSales.slice(0,5).forEach(s=>{h+=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px"><span style="color:var(--tx)">${s.itemName}</span><span style="color:#3DD68C;font-weight:800">${s.total.toLocaleString('ru')} ₼</span></div>`;});
+    cSales.forEach(s=>{h+=`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px"><span>${escapeAttr(s.date)} · ${escapeAttr(s.itemName)} · ${num(s.qty)} шт.</span><span style="color:#3DD68C;font-weight:800">${moneyText(num(s.total))}</span></div>`;});
   }
+  if(payments.length){h+='<div class="sh">Погашения долга (не продажи)</div>';payments.forEach(p=>{h+='<div class="ir"><div class="ib">'+escapeAttr(p.date)+'</div><b>'+moneyText(num(p.total))+'</b></div>';});}
   h+=`<div style="display:flex;gap:10px;margin-top:16px">
     <button class="btn bp" style="flex:2" onclick="saveClient(${id})">Сохранить</button>
     <button class="btn bd2" style="flex:1" onclick="delClient(${id})">🗑</button>
@@ -1510,19 +1520,19 @@ function openClientModal(id){
 
 function saveClient(id){
   clients=clients.map(c=>c.id===id?{...c,
-    name:document.getElementById('cin').value.trim(),
+    name:document.getElementById('cin').value.trim(),kind:document.getElementById('ckind').value,
     phone:document.getElementById('cph').value.trim(),
     car:document.getElementById('cca').value.trim(),
     note:document.getElementById('cno').value.trim()
   }:c);
   sv();closeModal();showTab('clients');
 }
-function delClient(id){if(!confirm('Удалить клиента?'))return;clients=clients.filter(c=>c.id!==id);sv();closeModal();showTab('clients');}
+function delClient(id){const c=clients.find(x=>x.id===id);if(c&&(num(c.debt)>0||branches.some(b=>(brData(b.id).sales||[]).some(s=>String(s.clientId)===String(id)))))return alert('Нельзя удалить клиента с историей или задолженностью');if(!confirm('Удалить клиента?'))return;clients=clients.filter(c=>c.id!==id);sv();closeModal();showTab('clients');}
 
 function oAddClient(){
   document.getElementById('ms').innerHTML=`<div class="mh"></div><div class="mt">Новый клиент</div>
     <div class="fg"><label class="lbl">Имя</label><input class="inp" id="cn" placeholder="Имя клиента"/></div>
-    <div class="fg"><label class="lbl">Телефон</label><input class="inp" id="cp" type="tel" placeholder="+994 50 000 00 00"/></div>
+    <div class="fg"><label class="lbl">Телефон</label><input class="inp" id="cp" type="tel" placeholder="+994 50 000 00 00"/></div><div class="fg"><label class="lbl">Тип клиента</label><select class="fsel" id="cnkind"><option value="">Не задан</option><option value="wholesale">Оптовый</option><option value="retail">Розничный</option></select></div>
     <div class="fg"><label class="lbl">Заметка</label><input class="inp" id="cnn" placeholder="Необязательно"/></div>
     <button class="btn bp bf" onclick="addClient()">Добавить клиента</button>`;
   openModal();
@@ -1535,13 +1545,13 @@ function addClient(){
   if(!name){alert('Введите имя');return;}
   const phone=(phoneEl?phoneEl.value:'').trim();
   const note=(noteEl?noteEl.value:'').trim();
-  const client={id:Date.now(),name:name,phone:phone,car:'',note:note,debt:0,
+  const client={id:Date.now(),name:name,phone:phone,car:'',note:note,debt:0,kind:document.getElementById('cnkind')?.value||'',
     createdAt:new Date().toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'})};
   if(!clients) clients=[];
   clients.push(client);
   sv();
   document.getElementById('ov').classList.remove('open');
-  const tab=cu.role==='owner'?'more':'sell';
+  const tab=cu.role==='owner'?'clients':'sell';
   setTimeout(()=>showTab(tab),100);
   toast('Клиент добавлен!');
 }
@@ -1565,7 +1575,7 @@ function openPayDebt(clientId, currentDebt){
 
 function applyPayment(clientId, currentDebt){
   const saleDate=displayDate(todayISO());
-  const amt=Math.min(parseInt(document.getElementById('pay-amt').value)||0, currentDebt);
+  const actualDebt=num(clients.find(c=>c.id===clientId)?.debt);const amt=roundMoney(Math.min(Number(document.getElementById('pay-amt').value)||0,actualDebt));
   if(amt<=0)return alert('Введите сумму');
   const note=document.getElementById('pay-note').value;
   clients=clients.map(c=>c.id===clientId?{...c,debt:Math.max(0,(c.debt||0)-amt)}:c);
@@ -1641,8 +1651,7 @@ function rPurchases(){
   h+=`<div class="card" style="border-color:rgba(240,180,41,0.2)">
     <div class="ct">Новая закупка</div>
     <div class="fg"><label class="lbl">Товар (название)</label>
-      <input class="inp" id="pur-item" placeholder="Напр: Лобовое BMW 5 Series" list="stock-list-dl"/>
-      <datalist id="stock-list-dl">${stock.map(i=>`<option value="${i.name}">`).join('')}</datalist>
+      <select class="fsel" id="pur-item-id" onchange="document.getElementById('pur-new-fields').style.display=this.value==='new'?'block':'none'"><option value="">Выберите позицию</option>${stock.map(i=>`<option value="${escapeAttr(i.id)}">${escapeAttr(i.name)} · ${escapeAttr(i.manufacturer||'—')} · ${escapeAttr(i.sku||'')}</option>`).join('')}<option value="new">Новая позиция</option></select><div id="pur-new-fields" style="display:none;margin-top:8px"><input class="inp" id="pur-item" placeholder="Название новой позиции"/><input class="inp" id="pur-maker" placeholder="Производитель стекла"/></div>
     </div>
     <div class="fg"><label class="lbl">Поставщик</label>
       <input class="inp" id="pur-supplier" placeholder="Название склада/поставщика"/>
@@ -1734,40 +1743,39 @@ function setPurPT(t){
 }
 
 function addPurchase(){
-  const itemName=document.getElementById('pur-item')?.value?.trim();
+  const sel=document.getElementById('pur-item-id')?.value;const existing=stock.find(i=>String(i.id)===sel);if(!existing&&sel!=='new')return alert('Выберите товар');const itemName=existing?existing.name:document.getElementById('pur-item')?.value?.trim();const itemMaker=existing?existing.manufacturer:document.getElementById('pur-maker')?.value?.trim();
   const supplier=document.getElementById('pur-supplier')?.value?.trim()||'';
-  const qty=parseInt(document.getElementById('pur-qty')?.value)||1;
+  const qty=Number(document.getElementById('pur-qty')?.value);if(!Number.isInteger(qty)||qty<=0)return alert('Введите целое положительное количество');
   const unitPrice=Number(document.getElementById('pur-price')?.value)||0;if(!Number.isFinite(unitPrice)||unitPrice<0||qty<=0)return alert('Проверьте количество и цену');
   const note=document.getElementById('pur-note')?.value||'';
   const totalCost=unitPrice*qty;
-  const paid=_purPt==='cash'?totalCost:parseInt(document.getElementById('pur-paid')?.value||0);
+  const paid=_purPt==='cash'?totalCost:Number(document.getElementById('pur-paid')?.value||0);if(!Number.isFinite(paid)||paid<0||paid>totalCost)return alert('Проверьте сумму оплаты');
   const debt=totalCost-paid;
   const toBox=document.getElementById('pur-dest')?.value==='box';
 
-  if(!itemName)return alert('Введите название товара');
+  if(!itemName)return alert('Введите название товара');if(!existing&&!itemMaker)return alert('Укажите производителя новой позиции');const receivedItemId=existing?existing.id:Date.now()+1;
 
   // Add to purchases history
   purchases.unshift({
     id:Date.now(),
     date:new Date().toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}),
-    itemName, supplier, qty, unitPrice, totalCost,
+    itemId:receivedItemId,itemName,manufacturer:itemMaker||'', supplier, qty, unitPrice, totalCost,
     payType:_purPt, paid, debt, note, dest:toBox?'box':'shelf',
     employee:cu.name
   });
 
   // Update stock quantity and cost price
-  const existing=stock.find(i=>i.name.toLowerCase()===itemName.toLowerCase());
   if(existing){
     // Update cost price (weighted average)
     const oldCost=validCost(existing.cost);
     const oldQty=existing.qty||0;
     const newCost=validCost(unitPrice)===null||(oldQty>0&&oldCost===null)?null:oldQty>0?roundMoney((oldCost*oldQty+unitPrice*qty)/(oldQty+qty)):validCost(unitPrice);
-    stock=stock.map(i=>i.name.toLowerCase()===itemName.toLowerCase()?{...i,qty:i.qty+qty,cost:newCost,...(toBox?{boxQty:boxQ(i)+qty,boxDate:(boxQ(i)>0&&i.boxDate)?i.boxDate:todayISO()}:{})}:i);
+    stock=stock.map(i=>i.id===existing.id?{...i,qty:i.qty+qty,cost:newCost,...(toBox?{boxQty:boxQ(i)+qty,boxDate:(boxQ(i)>0&&i.boxDate)?i.boxDate:todayISO()}:{})}:i);
   }else{
     // Add new item to stock
     stock.push({
-      id:Date.now()+1,
-      name:itemName,
+      id:receivedItemId,
+      name:itemName,manufacturer:itemMaker||'',
       sku:'PUR-'+String(Date.now()).slice(-5),
       brand:itemName.split(' ')[0],
       type:'Fiolet',
@@ -1780,7 +1788,7 @@ function addPurchase(){
   }
 
   // Remove request if exists
-  requests=requests.map(r=>r.itemName.toLowerCase()===itemName.toLowerCase()&&r.status==='ожидает'?{...r,status:'одобрено'}:r);
+  let remainingReceipt=qty;requests=requests.map(r=>{if(String(r.itemId)!==String(receivedItemId)||!['ожидает','одобрено'].includes(r.status)||remainingReceipt<=0)return r;const applied=Math.min(remainingReceipt,Math.max(0,num(r.qty)-num(r.receivedQty)));remainingReceipt-=applied;const receivedQty=num(r.receivedQty)+applied;return {...r,receivedQty,status:receivedQty>=num(r.qty)?'получено':r.status};});
 
   // Deduct paid amount from cash as expense
   if(paid>0){
