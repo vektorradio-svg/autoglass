@@ -265,18 +265,18 @@ function demoSales(){const people=demoClients();const specs=[[59,101,5,501],[43,
 function periodMatch(s,p,d1,d2){if(p==='all')return true;const iso=dateISO(s.date,s.id);if(!iso)return false;const today=todayISO();if(iso>today)return false;if(p==='today')return iso===today;if(p==='custom')return (!d1||iso>=d1)&&(!d2||iso<=d2);const start=new Date(today+'T00:00:00Z');if(p==='week')start.setUTCDate(start.getUTCDate()-6);else if(p==='month'){const day=start.getUTCDate();start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-1);const end=new Date(start);end.setUTCMonth(end.getUTCMonth()+1);end.setUTCDate(0);start.setUTCDate(Math.min(day,end.getUTCDate()));}return iso>=start.toISOString().slice(0,10);}
 
 
-let cu=null, stock, sales, requests, employees, clients, services, cashTransfers, expenses, purchases, ctab='', _st='', _sf='Все', _ms='reqs', _si=null, _sq=1, _rq=1, _cs='', _csel=null, _pt='cash';
+let cu=null, stock, sales, requests, employees, clients, services, cashTransfers, expenses, purchases, supplierOrders=[], suppliers=[], ctab='', _st='', _sf='Все', _ms='reqs', _si=null, _sq=1, _rq=1, _cs='', _csel=null, _pt='cash';
 
 function lg(k,d){try{const v=demoStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
 
 // ===== ФИЛИАЛЫ: у каждого свой каталог, остатки, цены, продажи, касса =====
 // Данные активного филиала лежат в обычных переменных (stock, sales, ...), поэтому весь старый код работает как раньше.
 let branches=[{id:'baku',name:'Баку',loc:'baku'}], curBranch='baku', BD={}, transfers=[], _brLoaded={}, _fbBr={};
-const BR_VARS=[['stock','s','stock'],['sales','sa','sales'],['requests','rq','requests'],['services','srv','services'],['cashTransfers','cash','cash'],['expenses','exp','expenses'],['purchases','pur','purchases']];
+const BR_VARS=[['stock','s','stock'],['sales','sa','sales'],['requests','rq','requests'],['services','srv','services'],['cashTransfers','cash','cash'],['expenses','exp','expenses'],['purchases','pur','purchases'],['supplierOrders','po','supplierOrders']];
 function brKey(base,id){return id==='baku'?base:base+'__'+id;}
-function brGetVar(v){switch(v){case'stock':return stock;case'sales':return sales;case'requests':return requests;case'services':return services;case'cashTransfers':return cashTransfers;case'expenses':return expenses;case'purchases':return purchases;}}
-function brSetVar(v,x){switch(v){case'stock':stock=x;break;case'sales':sales=x;break;case'requests':requests=x;break;case'services':services=x;break;case'cashTransfers':cashTransfers=x;break;case'expenses':expenses=x;break;case'purchases':purchases=x;break;}}
-function brLoadLocal(id){const o={};BR_VARS.forEach(([v,k])=>{o[v]=lg(brKey(k,id),(id==='baku'&&v==='stock')?JSON.parse(JSON.stringify(INIT_STOCK)):(id==='baku'&&v==='sales')?demoSales():[]);});return o;}
+function brGetVar(v){switch(v){case'stock':return stock;case'sales':return sales;case'requests':return requests;case'services':return services;case'cashTransfers':return cashTransfers;case'expenses':return expenses;case'purchases':return purchases;case'supplierOrders':return supplierOrders;}}
+function brSetVar(v,x){switch(v){case'stock':stock=x;break;case'sales':sales=x;break;case'requests':requests=x;break;case'services':services=x;break;case'cashTransfers':cashTransfers=x;break;case'expenses':expenses=x;break;case'purchases':purchases=x;break;case'supplierOrders':supplierOrders=x;break;}}
+function brLoadLocal(id){const o={};BR_VARS.forEach(([v,k])=>{o[v]=lg(brKey(k,id),(id==='baku'&&v==='stock')?JSON.parse(JSON.stringify(INIT_STOCK)):(id==='baku'&&v==='sales')?demoSales():(id==='baku'&&v==='supplierOrders')?demoSupplierOrders():[]);});return o;}
 function brStash(){const o={};BR_VARS.forEach(([v])=>{o[v]=brGetVar(v);});BD[curBranch]=o;}
 function brData(id){if(id===curBranch){const o={};BR_VARS.forEach(([v])=>{o[v]=brGetVar(v);});return o;}if(!BD[id])BD[id]=brLoadLocal(id);return BD[id];}
 function brName(id){const b=branches.find(x=>x.id===id);return b?b.name:'Баку';}
@@ -423,7 +423,7 @@ function sv() {
   const br=curBranch;
   try{
     BR_VARS.forEach(([v,k])=>demoStorage.setItem(brKey(k,br),JSON.stringify(brGetVar(v))));
-    demoStorage.setItem('cl',JSON.stringify(clients));
+    demoStorage.setItem('cl',JSON.stringify(clients));demoStorage.setItem('suppliers',JSON.stringify(suppliers));
     if(cu&&cu.role==='owner'){
       demoStorage.setItem('em',JSON.stringify(employees));
       demoStorage.setItem('br',JSON.stringify(branches));
@@ -517,7 +517,7 @@ async function doLogin(){
     BD={};_brLoaded={};
     const d0=brLoadLocal(curBranch);BR_VARS.forEach(([v])=>brSetVar(v,d0[v]));
     const cb=branches.find(b=>b.id===curBranch);_saleLoc=(cb&&cb.loc)||'baku';
-    employees=lg('em',[]);clients=lg('cl',demoClients());
+    employees=lg('em',[]);clients=lg('cl',demoClients());suppliers=lg('suppliers',demoSuppliers());
     document.getElementById('ls').style.display='none';
     const as=document.getElementById('as');as.style.display='flex';as.style.flexDirection='column';
     document.getElementById('hg').textContent=cu.role==='owner'?'Добро пожаловать':'Xoş gəldiniz';
@@ -588,6 +588,7 @@ function showTab(id){
   else if(id==='reports')c.innerHTML=rReports();
   else if(id==='clients')c.innerHTML=rClients();
   else if(id==='business')c.innerHTML=cu.role==='owner'?rBusiness():rSales();
+  else if(id==='supplier-orders')c.innerHTML=cu.role==='owner'?rSupplierOrders():rSales();
   else if(id==='services')c.innerHTML=rServices();
   else if(id==='cash')c.innerHTML=rCash();
   else if(id==='expenses')c.innerHTML=rExpenses();
@@ -609,33 +610,113 @@ function showTab(id){
 
 
 let _bizDays=60,_bizLead=30,_bizCover=30,_bizSafety=7,_bizFilter='all',_bizMaker='all';
-function inventoryAnalysis(items,records,days,lead,cover,safety,asOf=todayISO()){
+function inventoryAnalysis(items,records,days,lead,cover,safety,asOf=todayISO(),openOrders=[]){
+ const incoming=incomingByItem(openOrders);
  const start=daysBefore(days-1,asOf),valid=doneSales(records).map(s=>({s,d:dateISO(s.date,s.id)})).filter(x=>x.d&&x.d<=asOf);
  const first=valid.map(x=>x.d).sort()[0],observed=first?Math.max(0,Math.round((Date.parse(asOf)-Date.parse(first>start?first:start))/86400000)+1):0;
  const sold=new Map();for(const {s,d} of valid){if(d<start)continue;const id=String(s.itemId);sold.set(id,(sold.get(id)||0)+Math.max(0,num(s.qty)));}
- return {observed,rows:items.map(i=>{const qty=Math.max(0,num(i.qty)),min=Math.max(0,num(i.minQty)),units=sold.get(String(i.id))||0,cost=validCost(i.cost),rate=observed>=14?units/observed:null,expected=rate!==null&&units>0?Math.ceil(rate*(lead+cover+safety)):null,target=Math.max(min,expected??min),suggested=Math.max(0,target-qty),stockDays=rate>0?Math.floor(qty/rate):null;
- return {i,qty,min,units,cost,value:cost===null?(qty===0?0:null):roundMoney(qty*cost),rate,stockDays,suggested,estimate:cost===null&&suggested>0?null:roundMoney((cost||0)*suggested),reason:qty===0?'Нет остатка':qty<min?'Ниже минимума':expected!==null&&qty<expected?'Покрытие спроса':units===0?'Нет продаж за период':'Достаточно',inactive:observed>=14&&qty>0&&units===0};})};
+ return {observed,rows:items.map(i=>{const qty=Math.max(0,num(i.qty)),min=Math.max(0,num(i.minQty)),units=sold.get(String(i.id))||0,cost=validCost(i.cost),rate=observed>=14?units/observed:null,expected=rate!==null&&units>0?Math.ceil(rate*(lead+cover+safety)):null,target=Math.max(min,expected??min),inbound=incoming.get(String(i.id))||0,suggested=Math.max(0,target-qty-inbound),stockDays=rate>0?Math.floor(qty/rate):null;
+ return {i,qty,min,units,cost,inbound,value:cost===null?(qty===0?0:null):roundMoney(qty*cost),rate,stockDays,suggested,estimate:cost===null&&suggested>0?null:roundMoney((cost||0)*suggested),reason:qty===0?'Нет остатка':qty<min?'Ниже минимума':expected!==null&&qty<expected?'Покрытие спроса':units===0?'Нет продаж за период':'Достаточно',inactive:observed>=14&&qty>0&&units===0};})};
 }
-function bizData(){return inventoryAnalysis(stock,sales,_bizDays,_bizLead,_bizCover,_bizSafety);}
+function bizData(){return inventoryAnalysis(stock,sales,_bizDays,_bizLead,_bizCover,_bizSafety,todayISO(),supplierOrders);}
 function visibleBizRows(data){return data.rows.filter(r=>(_bizMaker==='all'||(r.i.manufacturer||'')===_bizMaker)&&(_bizFilter==='all'||(_bizFilter==='order'&&r.suggested>0)||(_bizFilter==='inactive'&&r.inactive)||(_bizFilter==='unknown'&&r.qty>0&&r.cost===null)||(_bizFilter==='top'&&r.units>0))).sort((a,b)=>_bizFilter==='top'?b.units-a.units:_bizFilter==='inactive'?(b.value??-1)-(a.value??-1):b.suggested-a.suggested||b.units-a.units);}
 function bizSetNumber(key,value){const v=Number(value);if(value===''||!Number.isInteger(v)||v<0||v>365){alert('Введите целое число от 0 до 365');showTab('business');return;}if(key==='lead')_bizLead=v;else if(key==='cover')_bizCover=v;else if(key==='safety')_bizSafety=v;showTab('business');}
 function bizStat(label,value,sub=''){return '<div class="sc"><div class="sl">'+label+'</div><div class="sv" style="font-size:19px;line-height:1.3">'+value+'</div>'+(sub?'<div class="sn">'+sub+'</div>':'')+'</div>';}
 function rBusiness(){
  const d=bizData(),r=d.rows,shown=visibleBizRows(d),orders=r.filter(x=>x.suggested>0),inactive=r.filter(x=>x.inactive),unknown=r.filter(x=>x.cost===null&&x.qty>0),makers=[...new Set(stock.map(i=>i.manufacturer||'').filter(Boolean))].sort();
  const totalVal=r.reduce((a,x)=>a+(x.value??0),0),inactiveVal=inactive.reduce((a,x)=>a+(x.value??0),0),orderVal=orders.reduce((a,x)=>a+(x.estimate??0),0);
- let h='<div class="card"><div class="ct">Аналитика и план закупок · '+escapeAttr(brName(curBranch))+'</div><div class="is">Расчёт по продажам выбранного филиала и текущему остатку. Черновик заказа не изменяет склад.</div><div class="fr" style="margin:12px 0">'+[30,60,90].map(n=>'<button class="chip'+(_bizDays===n?' active':'')+'" onclick="_bizDays='+n+';showTab(\'business\')">'+n+' дней</button>').join('')+'</div><div class="is" style="margin-bottom:10px">Наблюдаемая история: '+d.observed+' из '+_bizDays+' дней. '+(d.observed<14?'Недостаточно истории — только пополнение до минимума.':'Дата первой записи не подтверждает полноту истории.')+'</div><div class="sg">'+bizStat('На складе',r.reduce((a,x)=>a+x.qty,0)+' шт.',r.length+' позиций')+bizStat('Стоимость остатков',moneyText(totalVal),unknown.length?'Известная часть · '+unknown.length+' поз. без цены':'По текущей себестоимости')+bizStat('Не продавались',inactive.length+' поз.',d.observed>=14?moneyText(inactiveVal)+' известная стоимость':'Недостаточно истории')+bizStat('К пополнению',orders.reduce((a,x)=>a+x.suggested,0)+' шт.',orders.length+' поз. · '+moneyText(orderVal)+(orders.some(x=>x.estimate===null)?' известная часть':'') )+'</div><div class="sh">Параметры заказа</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+[['lead','Поставка, дней',_bizLead],['cover','Запас после поставки',_bizCover],['safety','Страховой запас',_bizSafety]].map(([k,n,v])=>'<div><label class="lbl">'+n+'</label><input class="inp" type="number" min="0" max="365" value="'+v+'" onchange="bizSetNumber(\''+k+'\',this.value)"/></div>').join('')+'</div><div class="is">Целевой остаток = максимум минимума и спроса на период поставки + запас + страховой запас. Товар в пути не учтён; при дефиците фактические продажи могут занижать спрос.</div></div>';
+ let h='<div class="card"><div class="ct">Аналитика и план закупок · '+escapeAttr(brName(curBranch))+'</div><div class="is">Расчёт по продажам выбранного филиала и текущему остатку. Черновик заказа не изменяет склад.</div><div class="fr" style="margin:12px 0">'+[30,60,90].map(n=>'<button class="chip'+(_bizDays===n?' active':'')+'" onclick="_bizDays='+n+';showTab(\'business\')">'+n+' дней</button>').join('')+'</div><div class="is" style="margin-bottom:10px">Наблюдаемая история: '+d.observed+' из '+_bizDays+' дней. '+(d.observed<14?'Недостаточно истории — только пополнение до минимума.':'Дата первой записи не подтверждает полноту истории.')+'</div><div class="sg">'+bizStat('На складе',r.reduce((a,x)=>a+x.qty,0)+' шт.',r.length+' позиций')+bizStat('Стоимость остатков',moneyText(totalVal),unknown.length?'Известная часть · '+unknown.length+' поз. без цены':'По текущей себестоимости')+bizStat('Не продавались',inactive.length+' поз.',d.observed>=14?moneyText(inactiveVal)+' известная стоимость':'Недостаточно истории')+bizStat('К пополнению',orders.reduce((a,x)=>a+x.suggested,0)+' шт.',orders.length+' поз. · '+moneyText(orderVal)+(orders.some(x=>x.estimate===null)?' известная часть':'') )+'</div><div class="sh">Параметры заказа</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+[['lead','Поставка, дней',_bizLead],['cover','Запас после поставки',_bizCover],['safety','Страховой запас',_bizSafety]].map(([k,n,v])=>'<div><label class="lbl">'+n+'</label><input class="inp" type="number" min="0" max="365" value="'+v+'" onchange="bizSetNumber(\''+k+'\',this.value)"/></div>').join('')+'</div><div class="is">Целевой остаток = максимум минимума и спроса на период поставки + запас + страховой запас. Из рекомендации вычитаются не полученные количества подтверждённых заказов. Просроченные поставки тоже учтены — проверьте их сроки; при дефиците продажи могут занижать спрос.</div></div>';
  h+='<div class="card"><div class="fr">'+[['all','Все'],['order','К заказу'],['top','Ходовые'],['inactive','Без продаж'],['unknown','Нет себест.']].map(([v,n])=>'<button class="chip'+(_bizFilter===v?' active':'')+'" onclick="_bizFilter=\''+v+'\';showTab(\'business\')">'+n+'</button>').join('')+'</div><div class="fg"><label class="lbl">Производитель</label><select class="fsel" onchange="_bizMaker=this.value;showTab(\'business\')"><option value="all">Все производители</option>'+makers.map(m=>'<option value="'+escapeAttr(m)+'"'+(_bizMaker===m?' selected':'')+'>'+escapeAttr(m)+'</option>').join('')+'</select></div><div class="is">'+shown.length+' позиций. Выберите нужные строки для черновика.</div><button class="btn bf" style="border:1px solid var(--bd);margin:8px 0" onclick="document.querySelectorAll(\'.biz-order\').forEach(x=>x.checked=true)">Выбрать все рекомендации</button>';
  if(!shown.length)h+='<div class="empty">Нет подходящих позиций</div>';
- for(const x of shown){h+='<div style="border-top:1px solid var(--bd);padding:12px 0"><div style="display:flex;align-items:flex-start;gap:10px">'+(x.suggested?'<input class="biz-order" type="checkbox" data-id="'+escapeAttr(x.i.id)+'" checked aria-label="Добавить в черновик" style="width:20px;height:20px;accent-color:#3D8EF0;flex-shrink:0"/>':'')+'<div style="flex:1;min-width:0"><div class="in">'+escapeAttr(x.i.name)+'</div><div class="is">'+escapeAttr(x.i.manufacturer||'Производитель не указан')+' · '+escapeAttr(x.i.sku||'')+'</div><div class="is">Остаток: '+x.qty+' · продано: '+x.units+' · запас: '+(x.stockDays===null?'—':x.stockDays+' дн.')+'</div><div class="is">Стоимость остатка: '+moneyText(x.value)+' · '+escapeAttr(x.reason)+'</div></div><div class="iright">'+(x.suggested?'<b style="color:#F0B429">+'+x.suggested+' шт.</b><div class="is">'+moneyText(x.estimate)+'</div>':'<span class="is">—</span>')+'</div></div></div>';}
+ for(const x of shown){h+='<div style="border-top:1px solid var(--bd);padding:12px 0"><div style="display:flex;align-items:flex-start;gap:10px">'+(x.suggested?'<input class="biz-order" type="checkbox" data-id="'+escapeAttr(x.i.id)+'" checked aria-label="Добавить в черновик" style="width:20px;height:20px;accent-color:#3D8EF0;flex-shrink:0"/>':'')+'<div style="flex:1;min-width:0"><div class="in">'+escapeAttr(x.i.name)+'</div><div class="is">'+escapeAttr(x.i.manufacturer||'Производитель не указан')+' · '+escapeAttr(x.i.sku||'')+'</div><div class="is">Остаток: '+x.qty+' · заказано/в пути: '+x.inbound+' · продано: '+x.units+' · запас: '+(x.stockDays===null?'—':x.stockDays+' дн.')+'</div><div class="is">Стоимость остатка: '+moneyText(x.value)+' · '+escapeAttr(x.reason)+'</div></div><div class="iright">'+(x.suggested?'<b style="color:#F0B429">+'+x.suggested+' шт.</b><div class="is">'+moneyText(x.estimate)+'</div>':'<span class="is">—</span>')+'</div></div></div>';}
  return h+'<button class="btn bp bf" style="margin-top:12px" onclick="openOrderDraft()">Сформировать черновик заказа</button></div>';
 }
 let _draftRows=[],_draftBranch='';
 function openOrderDraft(){if(cu.role!=='owner')return;const selected=new Set([...document.querySelectorAll('.biz-order:checked')].map(x=>x.dataset.id));_draftRows=visibleBizRows(bizData()).filter(x=>x.suggested>0&&selected.has(String(x.i.id))).map(x=>({...x,orderQty:x.suggested}));_draftBranch=curBranch;if(!_draftRows.length)return alert('Выберите позиции с рекомендациями');renderOrderDraft();}
-function renderOrderDraft(){const total=_draftRows.reduce((a,r)=>a+r.orderQty,0),value=_draftRows.reduce((a,r)=>a+(r.cost===null?0:roundMoney(r.cost*r.orderQty)),0);document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Черновик заказа</div><div class="is">Филиал: '+escapeAttr(brName(_draftBranch))+' · '+total+' шт. · '+moneyText(value)+(_draftRows.some(r=>r.cost===null&&r.orderQty>0)?' (известная часть)':' по текущей себестоимости')+'</div><div class="fg" style="margin-top:12px"><label class="lbl">Поставщик (необязательно)</label><input id="draft-supplier" class="inp" placeholder="XYG, KMK…" value="'+escapeAttr(window._draftSupplier||'')+'" oninput="window._draftSupplier=this.value"/></div>'+_draftRows.map((r,i)=>'<div class="ir"><div class="ib"><div class="in">'+escapeAttr(r.i.name)+'</div><div class="is">'+escapeAttr(r.i.manufacturer||'—')+'</div></div><input class="inp" style="width:85px;margin:0" aria-label="Количество к заказу" type="number" min="0" max="1000000" value="'+r.orderQty+'" onchange="editDraftQty('+i+',this.value)"/></div>').join('')+'<div class="is" style="margin:12px 0">Черновик Excel. Ничего не отправляется поставщику и не добавляется на склад.</div><button class="btn bp bf" onclick="exportOrderDraft()">Скачать заказ Excel</button>';openModal();}
+function renderOrderDraft(){const total=_draftRows.reduce((a,r)=>a+r.orderQty,0),value=_draftRows.reduce((a,r)=>a+(r.cost===null?0:roundMoney(r.cost*r.orderQty)),0);document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Черновик заказа</div><div class="is">Филиал: '+escapeAttr(brName(_draftBranch))+' · '+total+' шт. · '+moneyText(value)+(_draftRows.some(r=>r.cost===null&&r.orderQty>0)?' (известная часть)':' по текущей себестоимости')+'</div><div class="fg" style="margin-top:12px"><label class="lbl">Поставщик (необязательно)</label><input id="draft-supplier" class="inp" placeholder="XYG, KMK…" value="'+escapeAttr(window._draftSupplier||'')+'" oninput="window._draftSupplier=this.value"/></div>'+_draftRows.map((r,i)=>'<div class="ir"><div class="ib"><div class="in">'+escapeAttr(r.i.name)+'</div><div class="is">'+escapeAttr(r.i.manufacturer||'—')+'</div></div><input class="inp" style="width:85px;margin:0" aria-label="Количество к заказу" type="number" min="0" max="1000000" value="'+r.orderQty+'" onchange="editDraftQty('+i+',this.value)"/></div>').join('')+'<div class="is" style="margin:12px 0">Черновик Excel. Ничего не отправляется поставщику и не добавляется на склад.</div><button class="btn bp bf" onclick="exportOrderDraft()">Скачать заказ Excel</button><button class="btn bf" style="margin-top:8px;border:1px solid var(--bd)" onclick="openSupplierOrderEditor(true)">Создать заказ в системе</button>';openModal();}
 function editDraftQty(i,v){const n=Number(v);if(v===''||!Number.isInteger(n)||n<0||n>1000000){alert('Укажите целое неотрицательное количество');}else _draftRows[i].orderQty=n;renderOrderDraft();}
 function safeCell(v){const s=String(v??'');return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
 function orderSheetRows(rows,supplier){return rows.filter(r=>r.orderQty>0).map(r=>({'Артикул':safeCell(r.i.sku),'ID товара':String(r.i.id),'Название':safeCell(r.i.name),'Производитель':safeCell(r.i.manufacturer),'Количество':r.orderQty,'Поставщик':safeCell(supplier),'Остаток':r.qty,'Продано за период':r.units}));}
 function exportOrderDraft(){if(curBranch!==_draftBranch)return alert('Филиал изменился — сформируйте новый черновик');const rows=orderSheetRows(_draftRows,window._draftSupplier||'');if(!rows.length)return alert('Заказ пуст');if(typeof XLSX==='undefined')return alert('Excel-модуль не загружен. Проверьте интернет и откройте файл заново.');const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Заказ');XLSX.writeFile(wb,'AutoGlass-demo-order-'+todayISO()+'.xlsx');}
+
+
+const PO_STATES={draft:'Черновик',ordered:'Заказано',shipped:'Отгружено',partial:'Частично получено',received:'Получено',cancelled:'Отменено'};
+const PO_OPEN=new Set(['ordered','shipped','partial']);
+let _poFilter='all',_poEditor=null,_poReceipt=null,_poSuppliers=false;
+function demoSuppliers(){return ['XYG','FUYAO','KMK Glass','Benson'].map((name,i)=>({id:701+i,name,contact:'',note:'Демо-поставщик'}));}
+function demoSupplierOrders(){return [{id:801,supplierId:703,supplierName:'KMK Glass',date:daysBefore(10),eta:daysBefore(-12),status:'shipped',transport:60,customs:35,other:5,lines:[{itemId:104,name:'LADA 2106 (ДЕМО)',manufacturer:'KMK',sku:'DEMO-104',qty:20,unitPrice:18,received:0},{itemId:107,name:'Ford Transit 2000 (ДЕМО)',manufacturer:'KMK',sku:'DEMO-107',qty:5,unitPrice:45,received:0}],receipts:[]}];}
+function poOwner(){return cu?.role==='owner';}
+function poId(){return Date.now()*1000+Math.floor(Math.random()*1000);}
+function incomingByItem(orders){let m=new Map();for(const o of orders||[]){if(!PO_OPEN.has(o.status))continue;for(const l of o.lines){const id=String(l.itemId),remaining=Math.max(0,num(l.qty)-num(l.received));m.set(id,(m.get(id)||0)+remaining);}}return m;}
+function allocatedReceiptCents(total,received,qty){return Number((BigInt(total)*BigInt(received)*2n+BigInt(qty))/(2n*BigInt(qty)));}
+function poRemaining(o){return o.lines.reduce((a,l)=>a+Math.max(0,l.qty-num(l.received)),0);}
+function poTotalQty(o){return o.lines.reduce((a,l)=>a+num(l.qty),0);}
+function cents(v){const n=Number(v);if(v===null||v===undefined||String(v).trim()===''||!Number.isFinite(n)||n<0||n>100000000||Math.abs(n*100-Math.round(n*100))>0.0001)throw Error('Суммы должны быть неотрицательными, до двух знаков после запятой');return Math.round(n*100);}
+function poLanded(o){
+ if(!o.lines.length)throw Error('Добавьте хотя бы одну позицию');
+ const weights=o.lines.map(l=>{if(!Number.isInteger(l.qty)||l.qty<=0||l.qty>1000000)throw Error('Количество должно быть целым и положительным');const p=cents(l.unitPrice);if(p<=0)throw Error('Укажите положительную цену каждой позиции');const value=p*l.qty;if(!Number.isSafeInteger(value))throw Error('Слишком большая сумма');return value;});
+ const goods=weights.reduce((a,v)=>a+v,0),extra=cents(o.transport)+cents(o.customs)+cents(o.other);
+ if(!Number.isSafeInteger(goods+extra)||goods+extra>10000000000000)throw Error('Слишком большая сумма заказа');
+ const allocated=weights.map(v=>Number(BigInt(extra)*BigInt(v)/BigInt(goods)));let left=extra-allocated.reduce((a,v)=>a+v,0);
+ const ranks=weights.map((v,i)=>({i,rem:BigInt(extra)*BigInt(v)%BigInt(goods)})).sort((a,b)=>a.rem>b.rem?-1:a.rem<b.rem?1:a.i-b.i);
+ for(let j=0;j<left;j++)allocated[ranks[j].i]++;
+ return {goods,extra,total:goods+extra,lines:o.lines.map((l,i)=>({goods:weights[i],extra:allocated[i],total:weights[i]+allocated[i],unit:(weights[i]+allocated[i])/l.qty/100}))};
+}
+function poOptions(selected){return '<option value="">Выберите поставщика</option>'+suppliers.map(p=>'<option value="'+p.id+'"'+(String(p.id)===String(selected)?' selected':'')+'>'+escapeAttr(p.name)+'</option>').join('');}
+function poMoney(c){return moneyText(c/100);}
+function poStatus(o){return PO_STATES[o.status]||'Неизвестно';}
+function rSupplierOrders(){
+ if(!poOwner())return '';
+ const ordered=supplierOrders.filter(o=>PO_OPEN.has(o.status));const incoming=[...incomingByItem(ordered).values()].reduce((a,n)=>a+n,0);const overdue=ordered.filter(o=>o.eta&&o.eta<todayISO()).length;
+ const pendingValue=ordered.reduce((a,o)=>{try{const p=poLanded(o);return a+o.lines.reduce((sum,l,i)=>sum+p.lines[i].total-allocatedReceiptCents(p.lines[i].total,num(l.received),l.qty),0);}catch{return a;}},0);
+ let h='<div class="card"><div class="ct">Поставщики и заказы · '+escapeAttr(brName(curBranch))+'</div><div class="sg">'+bizStat('Ожидается',incoming+' шт.',ordered.length+' заказов')+bizStat('Стоимость в пути',poMoney(pendingValue),'С учётом указанных расходов')+bizStat('Просрочено',overdue+' заказов')+bizStat('Поставщики',suppliers.length)+'</div><div class="is">В остаток попадает только принятый товар. Оплаты, задолженность поставщикам и касса здесь не рассчитываются.</div><button class="btn bp bf" style="margin-top:12px" onclick="openSupplierOrderEditor(false)">Создать заказ</button><button class="btn bf" style="margin-top:8px;border:1px solid var(--bd)" onclick="_poSuppliers=!_poSuppliers;showTab(\'supplier-orders\')">Справочник поставщиков</button></div>';
+ if(_poSuppliers){h+='<div class="card"><div class="ct">Справочник поставщиков</div>'+suppliers.map(p=>'<div class="ir"><div class="ib"><div class="in">'+escapeAttr(p.name)+'</div><div class="is">'+escapeAttr(p.contact||p.note||'')+'</div></div><button class="btn bf" style="width:auto" onclick="openSupplierModal('+p.id+')">Изменить</button></div>').join('')+'<button class="btn bp bf" onclick="openSupplierModal()">Добавить поставщика</button></div>';}
+ h+='<div class="card"><div class="fr">'+[['all','Все'],['open','В работе'],['draft','Черновики'],['received','Получены'],['cancelled','Отменены']].map(([v,n])=>'<button class="chip'+(_poFilter===v?' active':'')+'" onclick="_poFilter=\''+v+'\';showTab(\'supplier-orders\')">'+n+'</button>').join('')+'</div>';
+ const rows=supplierOrders.filter(o=>_poFilter==='all'||(_poFilter==='open'?PO_OPEN.has(o.status):o.status===_poFilter));
+ if(!rows.length)h+='<div class="empty">Нет заказов</div>';
+ for(const o of rows){let total;try{total=poMoney(poLanded(o).total)}catch{total='Не рассчитана';}h+='<div class="ir" style="cursor:pointer" onclick="openSupplierOrder('+o.id+')"><div class="ib"><div class="in">'+escapeAttr(o.supplierName)+' · '+poStatus(o)+'</div><div class="is">Заказ: '+displayDate(o.date)+' · ожидается: '+(o.eta?displayDate(o.eta):'—')+'</div><div class="is">Получено '+(poTotalQty(o)-poRemaining(o))+' / '+poTotalQty(o)+' шт.'+(PO_OPEN.has(o.status)&&o.eta&&o.eta<todayISO()?' · ПРОСРОЧЕН':'')+'</div></div><div class="iright"><div class="ip">'+total+'</div><div class="is">Осталось '+poRemaining(o)+' шт.</div></div></div>';}
+ return h+'</div>';
+}
+function openSupplierModal(id){if(!poOwner())return;const p=suppliers.find(x=>x.id===id)||{};document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">'+(id?'Изменить':'Добавить')+' поставщика</div><div class="fg"><label class="lbl">Название</label><input class="inp" id="sp-name" value="'+escapeAttr(p.name||'')+'"/></div><div class="fg"><label class="lbl">Контакт</label><input class="inp" id="sp-contact" value="'+escapeAttr(p.contact||'')+'"/></div><div class="fg"><label class="lbl">Заметка</label><input class="inp" id="sp-note" value="'+escapeAttr(p.note||'')+'"/></div><button class="btn bp bf" onclick="saveSupplier('+Number(id||0)+')">Сохранить</button>';openModal();}
+function saveSupplier(id){if(!poOwner())return;const name=document.getElementById('sp-name').value.trim(),contact=document.getElementById('sp-contact').value.trim(),note=document.getElementById('sp-note').value.trim();if(!name||suppliers.some(p=>p.id!==id&&p.name.toLowerCase()===name.toLowerCase()))return alert('Укажите уникальное название поставщика');if(id){suppliers=suppliers.map(p=>p.id===id?{...p,name,contact,note}:p);}else suppliers.push({id:poId(),name,contact,note});sv();closeModal();_poSuppliers=true;showTab('supplier-orders');}
+function poLine(i,qty=1,price=''){return {itemId:i.id,name:i.name,manufacturer:i.manufacturer||'',sku:i.sku||'',qty,unitPrice:price,received:0};}
+function openSupplierOrderEditor(fromDraft,id){if(!poOwner())return;if(id){const old=supplierOrders.find(o=>o.id===id&&o.status==='draft');if(!old)return;_poEditor=JSON.parse(JSON.stringify(old));}else{if(fromDraft&&curBranch!==_draftBranch)return alert('Филиал изменился');const selected=suppliers.find(p=>p.name.toLowerCase()===String(window._draftSupplier||'').trim().toLowerCase());_poEditor={id:0,supplierId:fromDraft?(selected?.id||''):'',date:todayISO(),eta:daysBefore(-30),status:'draft',transport:0,customs:0,other:0,lines:fromDraft?_draftRows.filter(r=>r.orderQty>0).map(r=>poLine(r.i,r.orderQty)):[],receipts:[]};}_poEditor.branch=curBranch;renderSupplierOrderEditor();}
+function poEditField(key,val){if(!_poEditor)return;_poEditor[key]=val;poRefreshEstimate();}
+function poEditLine(index,key,val){if(!_poEditor?.lines[index])return;_poEditor.lines[index][key]=key==='qty'?(val===''?'':Number(val)):val;poRefreshEstimate();}
+function poEditAdd(){const id=document.getElementById('po-add-item').value,i=stock.find(x=>String(x.id)===id);if(!i)return alert('Выберите товар');if(_poEditor.lines.some(l=>String(l.itemId)===id))return alert('Позиция уже есть в заказе');_poEditor.lines.push(poLine(i));renderSupplierOrderEditor();}
+function poEditRemove(i){_poEditor.lines.splice(i,1);renderSupplierOrderEditor();}
+function poRefreshEstimate(){const e=document.getElementById('po-estimate');if(!e||!_poEditor)return;try{const a=poLanded(_poEditor);e.textContent='Товар '+poMoney(a.goods)+' + расходы '+poMoney(a.extra)+' = '+poMoney(a.total);}catch{e.textContent='Заполните количества и цены для расчёта';}}
+function renderSupplierOrderEditor(){
+ const o=_poEditor;if(!o)return;
+ document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Черновик заказа поставщику</div><div class="fg"><label class="lbl">Поставщик</label><select class="fsel" onchange="poEditField(\'supplierId\',this.value)">'+poOptions(o.supplierId)+'</select></div><div class="fg"><label class="lbl">Ожидаемая дата поставки</label><input type="date" class="inp" value="'+escapeAttr(o.eta||'')+'" onchange="poEditField(\'eta\',this.value)"/></div><div class="is">Все цены и дополнительные расходы укажите в AZN, после пересчёта валюты.</div><div class="fg"><label class="lbl">Добавить товар</label><select class="fsel" id="po-add-item"><option value="">Выберите позицию</option>'+stock.map(i=>'<option value="'+escapeAttr(i.id)+'">'+escapeAttr(i.name)+' · '+escapeAttr(i.manufacturer||'—')+' · '+escapeAttr(i.sku||'')+'</option>').join('')+'</select><button class="btn bf" style="margin-top:8px;border:1px solid var(--bd)" onclick="poEditAdd()">Добавить строку</button></div>'+o.lines.map((l,i)=>'<div class="card" style="margin:8px 0"><div class="in">'+escapeAttr(l.name)+' · '+escapeAttr(l.manufacturer)+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><div><label class="lbl">Количество</label><input class="inp" type="number" min="1" step="1" value="'+escapeAttr(l.qty)+'" oninput="poEditLine('+i+',\'qty\',this.value)"/></div><div><label class="lbl">Цена за штуку (₼)</label><input class="inp" type="number" min="0.01" step="0.01" value="'+escapeAttr(l.unitPrice)+'" oninput="poEditLine('+i+',\'unitPrice\',this.value)"/></div></div><button class="btn bd2" onclick="poEditRemove('+i+')">Удалить строку</button></div>').join('')+'<div class="sh">Дополнительные расходы (₼)</div>'+[['transport','Транспорт'],['customs','Таможня'],['other','Прочие расходы']].map(([k,n])=>'<div class="fg"><label class="lbl">'+n+'</label><input class="inp" type="number" min="0" step="0.01" value="'+escapeAttr(o[k])+'" oninput="poEditField(\''+k+'\',this.value)"/></div>').join('')+'<div id="po-estimate" class="card"></div><div class="is">Расходы распределяются пропорционально закупочной стоимости строк. После подтверждения закупочные цены фиксируются. Допрасходы можно уточнить до первой приёмки.</div><button class="btn bp bf" style="margin-top:8px" onclick="saveSupplierOrderDraft()">Сохранить черновик</button>';poRefreshEstimate();openModal();
+}
+function saveSupplierOrderDraft(){if(!poOwner()||!_poEditor||_poEditor.branch!==curBranch)return alert('Филиал изменился');const o=_poEditor,p=suppliers.find(p=>String(p.id)===String(o.supplierId));if(!p)return alert('Выберите поставщика');if(o.eta&&!dateISO(o.eta))return alert('Проверьте дату поставки');try{poLanded(o);const unique=new Set();for(const l of o.lines){const key=String(l.itemId);if(unique.has(key)||!stock.some(i=>String(i.id)===key))throw Error('Некорректная или повторная позиция');unique.add(key);}const order={...o,id:o.id||poId(),supplierId:p.id,supplierName:p.name,transport:Number(o.transport),customs:Number(o.customs),other:Number(o.other),lines:o.lines.map(l=>({...l,qty:Number(l.qty),unitPrice:Number(l.unitPrice)}))};delete order.branch;if(o.id){if(!supplierOrders.some(x=>x.id===o.id&&x.status==='draft'))throw Error('Черновик уже изменился');supplierOrders=supplierOrders.map(x=>x.id===o.id?order:x);}else supplierOrders.unshift(order);_poEditor=null;sv();closeModal();showTab('supplier-orders');openSupplierOrder(order.id);}catch(e){alert(e.message);}}
+function openSupplierOrder(id){if(!poOwner())return;const o=supplierOrders.find(x=>x.id===id);if(!o)return;let p;try{p=poLanded(o);}catch(e){return alert(e.message);}
+ let h='<div class="mh"></div><div class="mt">'+escapeAttr(o.supplierName)+' · '+poStatus(o)+'</div><div class="is">Заказ от '+displayDate(o.date)+' · ожидаемая поставка: '+(o.eta?displayDate(o.eta):'—')+'</div><div class="sg">'+bizStat('Товар',poMoney(p.goods))+bizStat('Расходы',poMoney(p.extra))+bizStat('Полная стоимость',poMoney(p.total))+bizStat('Осталось',poRemaining(o)+' шт.')+'</div>';
+ h+='<div class="is">Расходы: транспорт '+moneyText(o.transport)+' · таможня '+moneyText(o.customs)+' · прочие '+moneyText(o.other)+'</div>';
+ o.lines.forEach((l,i)=>{h+='<div class="ir"><div class="ib"><div class="in">'+escapeAttr(l.name)+' · '+escapeAttr(l.manufacturer)+'</div><div class="is">Принято '+num(l.received)+' / '+l.qty+' · цена '+moneyText(l.unitPrice)+'</div><div class="is">Полная себест. за шт.: '+moneyText(roundMoney(p.lines[i].unit))+'</div></div><b>'+poMoney(p.lines[i].total)+'</b></div>';});
+ if(o.receipts.length){h+='<div class="sh">История приёмок</div>'+o.receipts.map(r=>'<div class="ir"><div class="ib">'+displayDate(r.date)+' · '+r.qty+' шт.</div><b>'+poMoney(r.value)+'</b></div>').join('');}
+ if(o.status==='draft')h+='<button class="btn bp bf" style="margin-top:10px" onclick="changePOStatus('+id+',\'ordered\')">Подтвердить заказ</button><button class="btn bf" style="border:1px solid var(--bd);margin-top:8px" onclick="openSupplierOrderEditor(false,'+id+')">Редактировать черновик</button>';
+ if(o.status==='ordered')h+='<button class="btn bf" style="border:1px solid var(--bd);margin-top:8px" onclick="changePOStatus('+id+',\'shipped\')">Отметить отгрузку</button>';
+ if(PO_OPEN.has(o.status)&&o.lines.every(l=>!l.received))h+='<button class="btn bf" style="border:1px solid var(--bd);margin-top:8px" onclick="editPOExpenses('+id+')">Уточнить расходы до приёмки</button>';if(PO_OPEN.has(o.status))h+='<button class="btn bp bf" style="margin-top:8px" onclick="openPOReceipt('+id+')">Принять товар</button>';
+ if(['draft','ordered','shipped'].includes(o.status)&&o.lines.every(l=>!l.received))h+='<button class="btn bd2 bf" style="margin-top:8px" onclick="changePOStatus('+id+',\'cancelled\')">Отменить заказ</button>';
+ h+='<button class="btn bf" style="border:1px solid var(--bd);margin-top:8px" onclick="exportSupplierOrder('+id+')">Скачать заказ Excel</button>';document.getElementById('ms').innerHTML=h;openModal();
+}
+function editPOExpenses(id){if(!poOwner())return;const o=supplierOrders.find(x=>x.id===id&&PO_OPEN.has(x.status)&&x.lines.every(l=>!l.received));if(!o)return;document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Уточнить полную себестоимость</div><div class="is">До первой приёмки можно указать фактические расходы в AZN. После начала приёмки они фиксируются.</div>'+[['transport','Транспорт'],['customs','Таможня'],['other','Прочие расходы']].map(([k,n])=>'<div class="fg"><label class="lbl">'+n+'</label><input type="number" class="inp" id="actual-'+k+'" min="0" step="0.01" value="'+escapeAttr(o[k])+'"/></div>').join('')+'<button class="btn bp bf" onclick="savePOExpenses('+id+')">Сохранить расходы</button>';openModal();}
+function savePOExpenses(id){if(!poOwner())return;const o=supplierOrders.find(x=>x.id===id&&PO_OPEN.has(x.status)&&x.lines.every(l=>!l.received));if(!o)return alert('Расходы уже зафиксированы');try{const updated={...o};for(const k of ['transport','customs','other'])updated[k]=cents(document.getElementById('actual-'+k).value)/100;poLanded(updated);supplierOrders=supplierOrders.map(x=>x.id===id?updated:x);sv();showTab('supplier-orders');openSupplierOrder(id);}catch(e){alert(e.message);}}
+function poTransition(o,next){const allowed={draft:['ordered','cancelled'],ordered:['shipped','cancelled'],shipped:['cancelled']};if(!allowed[o.status]?.includes(next)||next==='cancelled'&&o.lines.some(l=>num(l.received)>0))throw Error('Недопустимый переход статуса');if(next==='ordered')poLanded(o);return {...o,status:next};}
+function changePOStatus(id,next){if(!poOwner())return;const o=supplierOrders.find(x=>x.id===id);if(!o)return;if(!confirm(next==='ordered'?'Подтвердить заказ? Количество будет учтено как ожидаемое, закупочные цены зафиксируются.':next==='cancelled'?'Отменить заказ и убрать его из ожидаемых поставок?':'Отметить отгрузку?'))return;try{const changed=poTransition(o,next);supplierOrders=supplierOrders.map(x=>x.id===id?changed:x);sv();showTab('supplier-orders');openSupplierOrder(id);}catch(e){alert(e.message);}}
+function openPOReceipt(id){const o=supplierOrders.find(x=>x.id===id&&PO_OPEN.has(x.status));if(!poOwner()||!o)return;_poReceipt={id,branch:curBranch,counts:o.lines.map(()=>0)};document.getElementById('ms').innerHTML='<div class="mh"></div><div class="mt">Приёмка · '+escapeAttr(o.supplierName)+'</div><div class="is">Введите фактически полученное количество. Можно принять часть заказа.</div>'+o.lines.map((l,i)=>'<div class="fg" style="margin-top:10px"><label class="lbl">'+escapeAttr(l.name)+' · '+escapeAttr(l.manufacturer)+' (осталось '+(l.qty-num(l.received))+')</label><input class="inp" type="number" min="0" max="'+(l.qty-num(l.received))+'" step="1" value="0" id="po-receipt-'+i+'" '+(l.qty===num(l.received)?'disabled':'')+'/></div>').join('')+'<div class="fg"><label class="lbl">Место хранения</label><select class="fsel" id="po-dest"><option value="shelf">Полка</option><option value="box">Ящики</option></select></div><div class="is">Приёмка увеличит физический остаток и обновит среднюю себестоимость. Касса не изменится.</div><button class="btn bp bf" style="margin-top:12px" onclick="confirmPOReceipt()">Подтвердить приёмку</button>';openModal();}
+function planPOReceipt(o,items,counts,dest,receiptId,day){
+ if(!PO_OPEN.has(o.status)||counts.length!==o.lines.length||!['shelf','box'].includes(dest)||!dateISO(day))throw Error('Некорректная приёмка');
+ const priced=poLanded(o);let qty=0,value=0;const seen=new Set(),updates=new Map(),receiptLines=[];
+ const lines=o.lines.map((l,i)=>{const n=counts[i],prev=num(l.received);if(!Number.isInteger(n)||n<0||n>l.qty-prev)throw Error('Приёмка превышает остаток заказа или указано неверное количество');const key=String(l.itemId);if(seen.has(key))throw Error('Повторная позиция');seen.add(key);if(!n)return {...l};const item=items.find(x=>String(x.id)===key);if(!item)throw Error('Позиция отсутствует на складе: '+l.name);const received=prev+n,oldQty=num(item.qty);if(oldQty<0||!Number.isInteger(oldQty))throw Error('Некорректный складской остаток');const part=allocatedReceiptCents(priced.lines[i].total,received,l.qty)-allocatedReceiptCents(priced.lines[i].total,prev,l.qty),oldCost=validCost(item.cost);const newCost=oldQty>0&&oldCost===null?null:roundMoney(((oldCost||0)*oldQty+part/100)/(oldQty+n));updates.set(key,{...item,qty:oldQty+n,cost:newCost,...(dest==='box'?{boxQty:boxQ(item)+n,boxDate:boxQ(item)>0&&item.boxDate?item.boxDate:day}:{})});qty+=n;value+=part;receiptLines.push({itemId:l.itemId,name:l.name,manufacturer:l.manufacturer,qty:n,value:part});return {...l,received};});
+ if(!qty)throw Error('Укажите хотя бы одну полученную позицию');
+ const receipt={id:receiptId,date:day,qty,value,lines:receiptLines,dest},order={...o,lines,status:lines.every(l=>l.received===l.qty)?'received':'partial',receipts:[...o.receipts,receipt]};
+ return {order,stock:items.map(i=>updates.get(String(i.id))||i),receipt};
+}
+function confirmPOReceipt(){if(!poOwner()||!_poReceipt||_poReceipt.branch!==curBranch)return alert('Филиал изменился');const o=supplierOrders.find(x=>x.id===_poReceipt.id);if(!o)return;try{const counts=o.lines.map((l,i)=>{const v=document.getElementById('po-receipt-'+i).value;return v===''?NaN:Number(v);}),dest=document.getElementById('po-dest').value,plan=planPOReceipt(o,stock,counts,dest,poId(),todayISO());if(!confirm('Принять '+plan.receipt.qty+' шт. на склад?'))return;const receipt=plan.receipt;stock=plan.stock;supplierOrders=supplierOrders.map(x=>x.id===o.id?plan.order:x);const added=receipt.lines.map((l,i)=>({id:receipt.id+i+1,orderId:o.id,receiptId:receipt.id,itemId:l.itemId,itemName:l.name,manufacturer:l.manufacturer,date:displayDate(receipt.date),supplier:o.supplierName,qty:l.qty,unitPrice:l.value/100/l.qty,totalCost:l.value/100,paid:0,debt:0,payType:'receipt',dest,employee:cu.name}));purchases.unshift(...added);for(const l of receipt.lines){let balance=l.qty;requests=requests.map(r=>{if(String(r.itemId)!==String(l.itemId)||!['ожидает','одобрено'].includes(r.status)||balance<=0)return r;const take=Math.min(balance,Math.max(0,num(r.qty)-num(r.receivedQty)));balance-=take;const receivedQty=num(r.receivedQty)+take;return {...r,receivedQty,status:receivedQty>=num(r.qty)?'получено':r.status};});}_poReceipt=null;sv();showTab('supplier-orders');openSupplierOrder(o.id);}catch(e){alert(e.message);}}
+function exportSupplierOrder(id){const o=supplierOrders.find(x=>x.id===id);if(!poOwner()||!o)return;if(typeof XLSX==='undefined')return alert('Excel-модуль не загружен');const p=poLanded(o),rows=o.lines.map((l,i)=>({'Артикул':safeCell(l.sku),'ID':String(l.itemId),'Товар':safeCell(l.name),'Производитель':safeCell(l.manufacturer),'Заказано':l.qty,'Получено':num(l.received),'Осталось':l.qty-num(l.received),'Цена AZN':l.unitPrice,'Расходы AZN':p.lines[i].extra/100,'Полная сумма AZN':p.lines[i].total/100,'Поставщик':safeCell(o.supplierName),'Статус':poStatus(o),'Ожидаемая дата':o.eta||''}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Заказ');XLSX.writeFile(wb,'AutoGlass-demo-supplier-'+id+'.xlsx');}
 
 // HOME
 function rHome(){
@@ -644,7 +725,7 @@ function rHome(){
   const result=historicalTotals(done),cost=result.cost,missing=result.missing;
   const prf=result.profit,mg=prf===null?'—':rev>0?((prf/rev)*100).toFixed(0):0;
   const low=stock.filter(i=>i.qty<=i.minQty);
-  let h='<div class="card" style="display:grid;gap:8px"><div class="ct">Управление бизнесом</div><button class="btn bp bf" onclick="showTab(\'business\')">Аналитика склада и план закупок</button><button class="btn bf" style="border:1px solid var(--bd)" onclick="showTab(\'clients\')">Клиенты и задолженность</button></div>';
+  let h='<div class="card" style="display:grid;gap:8px"><div class="ct">Управление бизнесом</div><button class="btn bp bf" onclick="showTab(\'business\')">Аналитика склада и план закупок</button><button class="btn bf" style="border:1px solid var(--bd)" onclick="showTab(\'clients\')">Клиенты и задолженность</button><button class="btn bf" style="border:1px solid var(--bd)" onclick="showTab(\'supplier-orders\')">Поставщики, заказы и товар в пути</button></div>';
   const totalDebt=clients.reduce((a,c)=>a+(c.debt||0),0);
   const debtors=clients.filter(c=>c.debt>0);
   if(low.length)h+=`<div class="al al-r" onclick="showTab('stock')">⚠️ ${low.length} позиций с низким остатком</div>`;
@@ -881,7 +962,7 @@ function saveItem(id){
   }
   sv();closeModal();showTab('stock');
 }
-function delItem(id){if(!confirm('Удалить?'))return;stock=stock.filter(i=>i.id!==id);sv();closeModal();showTab('stock');}
+function delItem(id){if(supplierOrders.some(o=>!['cancelled','received'].includes(o.status)&&o.lines.some(l=>String(l.itemId)===String(id))))return alert('Товар связан с незакрытым заказом');if(!confirm('Удалить?'))return;stock=stock.filter(i=>i.id!==id);sv();closeModal();showTab('stock');}
 
 function openAddModal(){
   document.getElementById('ms').innerHTML=`<div class="mh"></div><div class="mt">Новая позиция</div>
@@ -1381,7 +1462,7 @@ function rMore(){
   let h=`<div class="fr">
     <button class="chip${_ms==='reqs'?' active':''}" onclick="_ms='reqs';showTab('more')">Заявки${p.length?` <span style="background:#F05252;color:#fff;border-radius:8px;padding:1px 6px;font-size:10px">${p.length}</span>`:''}</button>
     <button class="chip${_ms==='clients'?' active':''}" onclick="_ms='clients';showTab('more')">Клиенты</button>
-    <button class="chip" onclick="showTab('business')">Аналитика и заказ</button>
+    <button class="chip" onclick="showTab('business')">Аналитика и заказ</button><button class="chip" onclick="showTab('supplier-orders')">Заказы поставщикам</button>
     <button class="chip${_ms==='services'?' active':''}" onclick="_ms='services';showTab('more')">🔧 Услуги</button>
     <button class="chip${_ms==='expenses'?' active':''}" onclick="_ms='expenses';showTab('more')">💸 Расходы</button>
     <button class="chip${_ms==='purchases'?' active':''}" onclick="_ms='purchases';showTab('more')">🛒 Закупки</button>
@@ -1637,12 +1718,12 @@ function rPurchases(){
   // Stats
   h+=`<div class="sg">
     <div class="sc full" style="border-color:rgba(240,180,41,0.25)">
-      <div class="sl">Потрачено на закупки</div>
+      <div class="sl">Стоимость полученных закупок</div>
       <div class="sv" style="color:#F0B429">${totalSpent.toLocaleString('ru')} ₼</div>
-      <div class="sn">${filtered.length} закупок за период</div>
+      <div class="sn">${filtered.length} записей за период · приёмки по заказам без учёта оплаты</div>
     </div>
     ${totalDebt>0?`<div class="sc full" style="border-color:rgba(240,82,82,0.25)">
-      <div class="sl">Долг поставщикам</div>
+      <div class="sl">Учтённый долг поставщикам</div>
       <div class="sv" style="color:#F05252">${totalDebt.toLocaleString('ru')} ₼</div>
     </div>`:''}
   </div>`;
@@ -1694,11 +1775,11 @@ function rPurchases(){
         <div class="ib">
           <div class="in">${p.itemName}</div>
           <div class="is">${p.supplier||'—'} · ${p.qty} шт. · ${p.date}</div>
-          ${p.debt>0?`<div style="font-size:11px;color:#F05252;margin-top:2px">Долг: ${p.debt.toLocaleString('ru')} ₼</div>`:''}
+          ${p.orderId?`<div class="is">По заказу · оплата не учитывается в этой записи</div>`:''}${p.debt>0?`<div style="font-size:11px;color:#F05252;margin-top:2px">Долг: ${p.debt.toLocaleString('ru')} ₼</div>`:''}
         </div>
         <div class="iright">
           <div style="font-size:14px;font-weight:900;color:#F0B429">${(p.totalCost||0).toLocaleString('ru')} ₼</div>
-          <span class="b ${p.payType==='cash'?'bok':'blow'}" style="font-size:10px">${p.payType==='cash'?'Наличные':'В долг'}</span>
+          <span class="b ${p.payType==='cash'?'bok':'blow'}" style="font-size:10px">${p.orderId?'Приёмка':p.payType==='cash'?'Наличные':'В долг'}</span>
           <button class="btn bd2" style="padding:4px 8px;font-size:11px;margin-top:4px" onclick="deletePurchase(${p.id})">🗑</button>
         </div>
       </div>`;
@@ -1710,6 +1791,7 @@ function rPurchases(){
 
 
 function deletePurchase(id){
+  if(purchases.find(p=>p.id===id)?.orderId)return alert('Приёмку по заказу нельзя удалять отдельно. Нужна корректировка поступления.');
   if(!confirm('Удалить закупку?')) return;
   const p=purchases.find(x=>x.id===id);
   if(p){
@@ -1753,7 +1835,7 @@ function addPurchase(){
   const debt=totalCost-paid;
   const toBox=document.getElementById('pur-dest')?.value==='box';
 
-  if(!itemName)return alert('Введите название товара');if(!existing&&!itemMaker)return alert('Укажите производителя новой позиции');const receivedItemId=existing?existing.id:Date.now()+1;
+  if(!itemName)return alert('Введите название товара');if(!existing&&!itemMaker)return alert('Укажите производителя новой позиции');const receivedItemId=existing?existing.id:Date.now()+1;if(existing&&(incomingByItem(supplierOrders).get(String(existing.id))||0)>0&&!confirm('По этой позиции есть незакрытый заказ. Оформить отдельную закупку, не связанную с ним? Для поступления по заказу используйте раздел поставщиков.'))return;
 
   // Add to purchases history
   purchases.unshift({
@@ -2312,8 +2394,8 @@ function exportCustom(){
     const rows=purchases.filter(p=>inPeriod(p.date)).map(p=>({
       'Дата':p.date,'Товар':p.itemName,'Поставщик':p.supplier||'',
       'Кол-во':p.qty,'Цена за ед. (₼)':p.unitPrice||0,
-      'Итого (₼)':p.totalCost||0,'Оплачено (₼)':p.paid||0,
-      'Долг (₼)':p.debt||0,'Тип':p.payType==='cash'?'Наличные':'В долг'
+      'Итого (₼)':p.totalCost||0,'Оплачено (₼)':p.orderId?'Не учтено':p.paid||0,
+      'Долг (₼)':p.orderId?'Не учтено':p.debt||0,'Тип':p.orderId?'Приёмка по заказу':p.payType==='cash'?'Наличные':'В долг'
     }));
     const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Нет данных':''}]);
     ws['!cols']=[{wch:10},{wch:32},{wch:20},{wch:8},{wch:14},{wch:12},{wch:12},{wch:10},{wch:12}];
@@ -2438,8 +2520,8 @@ function refreshPurchases(){
 }
 
 function resetAllData(){
-  if(!confirm('Обнулить данные филиала «'+brName(curBranch)+'»: продажи, расходы, закупки, заявки, кассу и склад? Клиенты сохранятся, а долги клиентов (всех филиалов) будут стёрты. Это действие нельзя отменить!')) return;
-  sales=[];requests=[];services=[];cashTransfers=[];expenses=[];purchases=[];
+  if(!confirm('Обнулить заказы поставщикам и данные филиала «'+brName(curBranch)+'»: продажи, расходы, закупки, заявки, кассу и склад? Клиенты сохранятся, а долги клиентов (всех филиалов) будут стёрты. Это действие нельзя отменить!')) return;
+  sales=[];requests=[];services=[];cashTransfers=[];expenses=[];purchases=[];supplierOrders=[];
   stock=curBranch==='baku'?JSON.parse(JSON.stringify(INIT_STOCK)):[];
   clients=clients.map(c=>({...c,debt:0}));
   sv();
